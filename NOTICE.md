@@ -48,6 +48,8 @@ undo it — and it stands until that prose is rewritten.
   from whole-file load granularity, the master's `400 + 50 × N + index` scaling
   budget and 3,500 hard stop, the topic-index overflow valve, the cut order for
   over-cap books, and coverage rather than length as the acceptance criterion.
+  These describe the original design; current guidance uses advisory size references
+  and source-based allocations rather than numeric length rejection.
 - **The verification toolchain** — `tools/count_tokens.py`,
   `tools/validate_library.py`, `tools/validate_skill.py`,
   `tools/scan_generated_skill.py`, and the test suite.

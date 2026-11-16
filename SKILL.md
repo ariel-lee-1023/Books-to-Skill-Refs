@@ -168,7 +168,7 @@ real question. This is a semantic review, not something a pronoun count or struc
                 ├── reference-<book1-slug>.md
                 ├── reference-<book2-slug>.md
                 ├── reference-<bookN-slug>.md
-                └── topic-index.md     # optional, when a useful index exceeds the master budget
+                └── topic-index.md     # optional, when a separate index improves navigation
 ```
 
 The outer directory is a complete project that can be opened directly by a compatible agent host; no copying or symlink setup is required. The inner `.agents/skills/<library-name>/` directory is the skill root: `SKILL.md` is the only file loaded automatically, while `references/` loads on demand.
@@ -359,8 +359,9 @@ Present a per-book table so the user sees where the cost is:
 ➡ Proceed? (or "analyze only")
 ```
 
-Per-book output budget is the Step 7 formula evaluated for each book's detected section count, depth and type —
-`python3 tools/reference_budget.py --sections <n> --depth <d> --type <t>`, never a flat per-book constant. Prices (2025 ref): Sonnet in $3 / out $15 per MTok; Haiku in $0.80 /
+The preliminary per-book output estimate uses the Step 7 formula for each book's detected section count,
+depth and type: `python3 tools/reference_budget.py --sections <n> --depth <d> --type <t>`. Treat it as a
+planning reference; revise the estimate when source-supported content requires a different allocation. Prices (2025 ref): Sonnet in $3 / out $15 per MTok; Haiku in $0.80 /
 out $4. Wait for confirmation. "analyze only" → Mode 2.
 
 ---
@@ -588,80 +589,68 @@ ablations to restore answer-changing conditions and shorten material that adds n
 value. Confirm the selected design on untouched final tasks. See
 [docs/BEHAVIORAL_ACCEPTANCE.md](docs/BEHAVIORAL_ACCEPTANCE.md) for the experiment and limits.
 
-### Per-reference-file budget
+### Per-reference-file sizing guidance
 
-**Why this is not a per-chapter matrix.** In a folder design, `chapters/ch07.md` is *individually* loadable, so a
-thick book costs the same per consultation as a thin one and its budget can scale linearly with chapter count. Our design's load granularity is **the whole book**: whatever this file weighs is what every
-consultation of that book pays. So the budget scales with content at the bottom and is **capped by
-loadability** at the top.
+A reference file normally loads **whole** on consultation, so its measured size matters for loading cost.
+That cost is a planning input, not a universal prose limit. Allocate space from the material actually read:
+independent arguments, necessary cases, procedures, conditions, exceptions and distinctions that affect
+judgment. Source length or chapter count alone cannot establish the right length.
 
-**The budget is computed, not looked up.** Run `tools/reference_budget.py` — it is the single definition, and
-`tools/validate_library.py` and CI measure against the same function.
+Record each source's substantive units, source locators, necessary examples/conditions and a reasoned
+length range in `fidelity-ledger/` provenance or a linked sizing note. State the unit and counting method;
+keep body, headings and source indexes distinguishable. Compare actual prose using the same method,
+record justified deviations, and distinguish an allocation plan from its completed implementation.
+Unread candidate material may be reserved separately but does not earn space until verified.
+
+**The existing formula is a conventional planning reference.** `tools/reference_budget.py` computes the
+same advisory values used by `tools/validate_library.py` and CI:
 
 ```
-scaffold = 2,250   if DEPTH=study        # header + Mental Model + Worked Example
-         = 1,700   if DEPTH=reference    #   + Decision Rules & Judgment + Key Takeaways
-                                         # reference depth drops the Worked Example (~510)
+scaffold  = 2,250   if DEPTH=study        # header + Mental Model + Worked Example
+          = 1,700   if DEPTH=reference    #   + Decision Rules & Judgment + Key Takeaways
+                                          # reference depth omits the Worked Example
 
-body     = ( 1,050 + 1,500 × sqrt(n_sections) ) × depth_factor × type_factor
-             depth_factor : study 1.00 · reference 0.55
-             type_factor  : text  1.00 · technical 1.45
+body      = (1,050 + 1,500 × sqrt(n_sections)) × depth_factor × type_factor
+              depth_factor : study 1.00 · reference 0.55
+              type_factor  : text 1.00 · technical 1.45
 
-budget   = scaffold + body            measured with ±10% tolerance
-cap      = budget(n_sections = 50), rounded UP to the next 500 — per cell:
+estimate  = scaffold + body              # ±10% is an advisory comparison band
+reference guideline = estimate at 50 sections, rounded UP to the next 500
 ```
 
-| | `DEPTH=reference` | `DEPTH=study` |
+| Conventional reference (estimated tokens) | `DEPTH=reference` | `DEPTH=study` |
 |---|---|---|
-| `BOOK_TYPE=text` | **cap 8,500** | **cap 14,000** |
-| `BOOK_TYPE=technical` | **cap 11,000** | **cap 19,500** |
+| `BOOK_TYPE=text` | **8,500** | **14,000** |
+| `BOOK_TYPE=technical` | **11,000** | **19,500** |
 
-- **`n_sections` is the *book's* own top-level structure** — the chapter/part count Step 3 already read off the
-  TOC. It is **not** the number of blocks you decide to write. Pricing the blocks you write is circular: the cut
-  order below tells you to merge thin sections precisely so you land inside the budget, so a budget computed from
-  the merged count can never bind. (Measured: blocks actually written spanned 7.3× across a five-book library
-  while the files themselves spanned 1.36×. The book's own section count predicts file size at r = +0.85; the
-  blocks written, at +0.53.)
-- **Square root, not linear.** Cost per section *falls* as sections rise — measured 462 → 287 tok/section from an
-  11-section to a 25-section book, because you merge and compress. A linear per-section allowance over-budgets a
-  thick book by ~60%, and over-budgeting is the direction that produces bloat and collides with the cap. Doubling
-  the chapters buys about 41% more file.
-- **The variable part is one section.** `Frameworks & Structure` is 72–77% of a reference file and carries all the
-  variance; everything else measured near-constant (header ~75, Mental Model ~430, Worked Example ~510, Decision
-  Rules ~720, Key Takeaways ~290). That is why the formula is a constant plus one term.
-- **The budget is a target, not a floor** — a thin book legitimately lands under it. Density beats length; never
-  pad to hit a number.
-- **The cap is hard**, because it is the price of a single consultation. A book over cap gets there by
-  *selection*, never by truncation — see the cut order below.
+These values are **soft references, not floors, ceilings or acceptance thresholds**. A book with more
+than 50 sections can have an estimate above its conventional reference. That is not a contradiction or
+a requirement to shorten it. Neither an over-reference result nor an advisory ±10% deviation fails the
+budget CLI or library validator; `reference_budget.py --strict` retains this advisory behavior.
 
-**Density self-check, after writing.** Divide the file's `Frameworks & Structure` tokens by the number of Step 3
-items it retained. The measured band is **50–70 tokens per retained named item** (five books: 57 / 55 / 53 / 61 /
-71). Under 45 you are listing names without content; over 75 you are padding with prose around too few items.
-This is the measurable form of "acceptance is coverage, not length" — it does not change the budget.
+`n_sections` means the book's top-level structure read from its table of contents, not the number of
+blocks subsequently written. The formula is retained for continuity with a historical five-file,
+English narrative-nonfiction sample, all `study`/`text`: mean error 4.9%, max 8.7% against hand-written
+sizes. Other depth/type multipliers were not fitted. This narrow calibration does not establish a
+universal compression ratio. Record actual sizes and content reasons rather than treating the fitted
+formula or the 50-section reference as authority over a new source.
 
-**Calibration status — read before trusting the constants.** Fitted against **five reference files from one
-library** (a 630-page-average English narrative-nonfiction set, all `study`/`text`), measured with this repo's own
-`count_tokens.py`. On that data the formula lands mean 4.9% / max 8.7% from the hand-written files. The `reference`
-and `technical` multipliers are **not fitted** — there is no data for those three cells; they are back-solved from
-the midpoints of the matrix this formula replaces, so they preserve the original author's intent rather than
-inventing one. Treat the structure as settled and the constants as provisional: record realised sizes so a second
-library can recalibrate. If a run lands consistently 20%+ off in one direction, move the scaffold constant first —
-it is the least corpus-invariant part.
+The historical density band of **50–70 tokens per retained named item** is also a review prompt. A
+shorter entry may be sufficient; a longer causal explanation may be necessary. Inspect whether readers
+can use the method with its conditions and exceptions, not whether the ratio falls inside the band.
 
-**When a book projects over cap, cut in this order:**
-1. Drop to `reference` depth for this book — delete the Worked Example.
-2. Merge adjacent thin sections into one block. The book's structure is the spine, but not every chapter earns
-   its own block.
-3. In minor sections, keep Core idea + framework names only; drop their anti-patterns.
-4. **Never cut:** a framework's exact name and formulation (Quality Rule #2), or `## Decision Rules & Judgment`.
-5. Still over (a 600-page technical reference — rare)? **Stop and ask the user:** split into sibling
-   `references/reference-<slug>-part1.md` / `-part2.md`, or give that one book a per-chapter folder design instead.
-   This is a real edge of the one-file-per-book design; say so rather than silently degrading the distillation.
+**When an allocation differs substantially from the reference:** inspect repetition and navigation,
+then explain the difference using necessary source-supported content. Merge repeated explanations when
+meaning is preserved. Keep exact formulations, applicable conditions, distinct examples and useful
+worked procedures. Do not drop depth, examples or anti-patterns, or request a split solely to hit a
+number. Choose a split or separate index when it improves task routing and readability within the
+user's scope. If an actual host context limit creates a loading conflict, record that separate resource
+constraint and adapt the loading design without silently discarding necessary content.
 
 **Coverage check before moving on (acceptance is coverage, not length).** Step 3 produced a framework / principle
 / technique list for this book. Every item on it must either appear in the reference file, or be **explicitly
 recorded as dropped, with a reason** ("minor variant, folded into X"). No silent omissions. Satisfy coverage
-first, then compress toward the range. Also sample at least two source spans outside that
+first, then remove repetition while preserving the justified allocation. Also sample at least two source spans outside that
 initial list, preferably from different sections and including exceptions or counterexamples.
 Record locations, new qualifications and inclusion/exclusion reasons in `fidelity-ledger/coverage-audit.md`.
 If fewer spans exist, state the limitation; expand the audit if an answer-changing omission appears.
@@ -833,21 +822,26 @@ a question in another language without an output-language request keeps the defa
 explicit request switches language for its stated scope. Check host instructions for
 conflicts. This semantic review does not require model calls or claim behavioral validation.
 
-Front-load the expert core. Keep the body under **4,500 tokens**; the planning budget is a target, not a floor:
+Front-load the expert core. **4,500 estimated tokens** is a conventional review point, not a hard
+stop. Determine the core's length from the expert's source-supported reasoning, judgments, interaction
+and loading responsibilities, and record the allocation alongside the reference allocations.
+The historical planning formula remains an advisory comparison:
 
 ```
 300 (metadata/scope) + 75 × N (books) + 350 × C (core sections)
-+ 900 (shared voice/interaction) + 25 × topic-index entries (≤600)
++ 900 (shared voice/interaction) + min(25 × topic-index entries, 600)
 ```
 
 `C` counts nonempty level-two sections before `Loading depth`; the opening role paragraph uses the shared
-allowance. Natural headings work. Legacy masters retain their Capability-block count. Both budget tools
-share this rule; numeric allowances remain provisional for the new prose format.
+allowance. Natural headings work. Legacy masters retain their Capability-block count. The index term's
+600 is only a saturated estimate, not a maximum permitted index length. Both budget tools share this
+formula; its numeric allowances remain provisional for the prose format.
 
-Near the ceiling, remove repetition and redundant lookup material. Keep an inline Topic Index within
-~40 entries / 600 tokens; spill a useful bulky index to `references/topic-index.md` with a Markdown link
-in the host note. Then merge overlapping core sections and shorten triggers. Preserve distinctive judgments
-and every direct reference link. If still too large, propose splitting by expert task rather than dropping content.
+Review repeated explanations and redundant lookup material. An inline Topic Index of roughly **40
+entries / 600 tokens** is a useful starting convention; retain a larger useful index or move it to
+`references/topic-index.md` when that improves navigation. Preserve distinctive judgments and every
+direct reference link. A higher count alone does not require shortening, splitting or user approval.
+Record actual loading cost separately from these editorial references.
 
 Before Step 8.5, run the frozen task suite using the same model and settings with a minimal
 role prompt, the generated core, and the core plus references in fresh contexts. Save actual
@@ -877,13 +871,14 @@ and injection scan below do not verify prose fidelity, attribution or the absenc
 It checks what Steps 5–8 promise: the project contains exactly one `.agents/skills/<name>/SKILL.md`, the inner
 directory matches frontmatter `name`, every reference file sits inside that skill's `references/`, and every
 `reference-*.md` is reachable from the loading table,
-no loading link dangles, the Topic Index honours the ≥2-book rule, the master is inside `300 + 75×N + 350×C + 900
-+ index` and under the 4,500 hard stop, and each reference file is inside its computed Step 7 budget (±10%) and
-its cap for the detected type and declared depth. Errors exit non-zero; warnings do not.
+no loading link dangles, and the Topic Index honours the ≥2-book rule. It also reports actual sizes against
+Step 7–8's advisory estimates and conventional references for the detected type and declared depth.
+Size differences produce advisories, including with `reference_budget.py --strict`; they do not fail
+validation. Structural, input and source-integrity errors still exit non-zero.
 
-**Fix and re-run rather than reporting with errors outstanding.** A cap violation is fixed with Step 7's cut
-order; a master overflow with Step 8's overflow valve. If the validator is unavailable, say so explicitly in the
-Step 9 report instead of implying the library was verified.
+**Fix structural and integrity errors and re-run before reporting success.** Review sizing advisories
+against the source-based allocation and record necessary differences; no mechanical cut order applies.
+If the validator is unavailable, say so explicitly in the Step 9 report instead of implying verification.
 
 **Then scan for injected instructions:**
 
@@ -962,7 +957,7 @@ Usage:
 3. **Density over length** — a 1,000-token distillation beats a 10,000-token excerpt. Never pad.
 4. **Front-load** — most important content first, in both each reference file and the master (compaction cuts the tail).
 5. **Reference files are on-demand, but load whole** — they cost nothing until opened, and then they cost *all* of
-   themselves. That is why Step 7's cap is hard while its range is only a target. Keep the always-loaded master lean.
+   themselves. Measure that loading cost, remove repetition and use source-based allocations; Step 7–8's numbers are soft references.
 6. **Never copy raw text** — always synthesize.
 7. **The expert core is the payoff** — synthesize how to reason and judge; keep source depth reachable through task triggers. A Topic Index is optional support.
 8. **Name slug rule** — `name:` must be lowercase letters/digits/hyphens only (no spaces, no `&`, not "claude"/"anthropic"). The pretty title lives in the `#` heading and description, not in `name:`.

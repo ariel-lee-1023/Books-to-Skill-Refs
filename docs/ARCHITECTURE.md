@@ -14,10 +14,11 @@ tests/ .............. stdlib unittest cases + fixtures
 
 ## Why the layers are split this way
 
-The prompt states contracts; the tools enforce them. Keeping them apart is what
-makes "the master must stay under 4,500 tokens" a checkable claim rather than a
-hope. When a budget changes in `SKILL.md`, the matching constant in
-`tools/validate_library.py` changes with it, and a test fails if they drift.
+The prompt distinguishes structural contracts from sizing conventions. The tools enforce
+structure, source integrity and valid inputs, while reporting prose sizes as advisories.
+When sizing guidance changes in `SKILL.md`, update the shared measurements in
+`tools/reference_budget.py`, the messages in `tools/validate_library.py` and the tests.
+No formula deviation, conventional reference or index count rejects an artifact by length alone.
 
 ## Generated skill: expert core and source depth
 
@@ -29,7 +30,7 @@ multiple books. Source-specific methods remain in `references/reference-<slug>.m
 The validator accepts this loading section and the older `Which book for which job` router, warning on
 the latter so existing libraries remain checkable. Both budget tools use the same core-section counter:
 nonempty level-two sections before the loading boundary, or legacy Capability sections for older files.
-The numeric budget and hard ceiling are unchanged. This structural check cannot judge the quality of
+The formulas are advisory comparisons, not length ceilings. This structural check cannot judge the quality of
 an expert stance; the prompt separately requires review against realistic questions, uncertainty, and
 out-of-corpus requests.
 
@@ -101,7 +102,7 @@ the user's approval for a run costing orders of magnitude more.
 
 `bookrefs/tokens.py` therefore counts dense scripts at ~1 token per 1.5
 characters and everything else at ~1 per 4. It is an estimate (±15% against a
-real BPE tokenizer), which is well inside what round budgets like 4,500 need.
+real BPE tokenizer). Record that approximation when comparing actual loading costs or editorial allocations.
 
 ### The fence is a contract, and it is defended
 
@@ -123,15 +124,30 @@ by accident — `sanitize.py` neutralises any `SOURCE:` line found *inside* a
 document. The marker is broken, not deleted, so tampering stays visible to a
 reader.
 
-### Budgets scale with the book, and cap at loadability
+### Size follows source content; formulas are conventional references
 
-A reference file loads **whole** on every consultation. That is different from a
-per-chapter folder design, where a thick book costs the same per lookup as a
-thin one and its budget can scale linearly. Here the budget scales with content
-at the bottom (a per-section allowance, so a 30-section book is not crushed into
-a 10-section budget) and is capped at the top by what is worth loading in one
-go. A book over cap gets there by *selection* — `SKILL.md` Step 7 states the cut
-order — never by truncation.
+A reference normally loads **whole** on consultation, so loading cost matters. Its
+appropriate length follows the necessary arguments, cases, procedures, qualifications
+and distinctions in the material actually read. Core length follows the expert's
+supported reasoning, judgment, interaction and loading responsibilities.
+
+The historical chapter-count formula remains a planning comparison. Its value at
+50 sections yields conventional reference points of 8,500 / 11,000 / 14,000 / 19,500
+estimated tokens by depth and book type. The core's 4,500 and an inline index's
+roughly 40 entries / 600 tokens are likewise soft references. Crossing them prompts
+review and a source-based explanation, not a mandatory cut, reduced depth or approval
+request. The budget CLI's `--strict` flag does not turn those advisories into errors.
+
+`reference_guideline()`, `GUIDELINE_AT_SECTIONS` and `MASTER_GUIDELINE` name the
+current guidance. Legacy `reference_cap`, `CAP_AT_SECTIONS`, `MASTER_HARD_STOP`
+and JSON `cap` / `hard_stop` fields remain compatibility aliases without enforcement.
+A larger source can legitimately exceed the 50-section reference; bounded formula
+terms do not bound actual permitted content. Record allocations and measured prose
+separately, preserving historical measurements and their units.
+
+Remove repeated explanations and choose routing or index placement for readability.
+Actual host context limits are separate resource constraints and require an appropriate
+loading design; they do not make the historical constants universal prose limits.
 
 ## Data flow
 
@@ -159,4 +175,5 @@ regenerating a blob.
 
 The suite covers the things that would fail silently: CJK token counts, chapter
 detection across five heading dialects, fence-forgery isolation, spine ordering,
-legacy Chinese encodings, and every budget constant in `SKILL.md`.
+legacy Chinese encodings, shared sizing calculations, advisory behavior for large outputs,
+and structural failures that remain errors.

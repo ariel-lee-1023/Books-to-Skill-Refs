@@ -1,59 +1,29 @@
 #!/usr/bin/env python3
-"""Compute the Step 7 reference-file budget and the Step 8 master budget.
+"""Report advisory Step 7 reference and Step 8 core size estimates.
 
-Why this exists
----------------
-Step 7 used to be a 2x2 lookup table: a per-section allowance, a 2x-wide "book
-range", and a cap. Three things were wrong with it, and all three are visible in
-a real library.
+The historical chapter/depth/type formula and 50-section comparison values are
+planning conventions, not content limits. Final allocation depends on the read
+source's arguments, necessary cases and conditions. Formula saturation, a long
+core or an index exceeding its usual allowance cannot reject a library.
 
-1. It priced the number of blocks you *write*. The cut order tells you to merge
-   thin sections precisely so you land inside the budget, so a budget computed
-   from the merged count can never bind. Measured across a five-book library,
-   blocks written spanned 7.3x while the files spanned 1.36x; the book's own
-   section count predicts file size at r=+0.85, the blocks written at +0.53.
-
-2. Per-section cost is not constant. It *falls* as sections rise -- 462 tok/section
-   at 11 sections down to 287 at 25 -- because you merge and compress. A linear
-   allowance over-budgets a thick book by ~60%, which is the direction that
-   produces bloat and collides with the cap.
-
-3. The table contradicted itself. At study/technical, per-section minimum times
-   26 sections already exceeded the stated book range, and past 29 sections it
-   exceeded the hard cap -- with no rule saying which constraint wins. Any
-   26-chapter technical book had an unsatisfiable spec.
-
-So the budget is computed:
-
-    scaffold = 2250 (study) | 1700 (reference, which drops the Worked Example)
+    scaffold = 2250 (study) | 1700 (reference)
     body     = (1050 + 1500*sqrt(n_sections)) * depth_factor * type_factor
-    budget   = scaffold + body                      +/-10% tolerance
-    cap      = budget(n_sections=50) rounded to 500
+    estimate = scaffold + body
+    guideline = estimate(n_sections=50), rounded up to 500
 
-`n_sections` is the BOOK's own top-level structure, read off the TOC in Step 3 --
-never the blocks you decide to write.
+`n_sections` is the source's own top-level structure, not the generated blocks.
+The calibration used five study/text references from one library; the other
+multipliers remain provisional. Record explicit units and actual sizes, and
+review source coverage separately from these arithmetic comparisons.
 
-Only one section of a reference file varies: `Frameworks & Structure` is 72-77%
-of the file and carries all of it. Everything else measured near-constant, which
-is why the formula is a constant plus a single term.
-
-Calibration
------------
-Five reference files, one library, all study/text, measured with this repo's own
-count_tokens.py: mean 4.9% / max 8.7%. The `reference` and `technical`
-multipliers are NOT fitted -- no data exists for those three cells. They are
-back-solved from the midpoints of the table this replaces, so they preserve the
-original intent rather than inventing one. Structure settled, constants
-provisional.
-
-Usage
------
+Usage:
     python3 tools/reference_budget.py --sections 22 --depth study --type text
-    python3 tools/reference_budget.py --master --books 5 --capabilities 4 --index-entries 14
-    python3 tools/reference_budget.py path/to/<library-project>/          # measure nested skill
-    python3 tools/reference_budget.py path/to/<library-project>/ --strict # and fail CI on over-budget
+    python3 tools/reference_budget.py --master --books 5 --capabilities 4
+    python3 tools/reference_budget.py path/to/<library-project>/
 
-Exit codes: 0 clean; 1 a file is over its hard cap, or over budget under --strict.
+Exit codes: 0 for measurements, including size advisories; 1 for missing library
+inputs; argparse uses 2 for invalid CLI arguments. --strict is retained for CLI
+compatibility and does not promote size advisories to errors.
 """
 
 from __future__ import annotations
@@ -74,8 +44,9 @@ BODY_BASE = 1_050
 BODY_PER_SQRT_SECTION = 1_500
 DEPTH_FACTOR = {"study": 1.00, "reference": 0.55}
 TYPE_FACTOR = {"text": 1.00, "technical": 1.45}
-CAP_AT_SECTIONS = 50          # a book past this is the split/ask edge, not a budget case
-TOLERANCE = 0.10              # measurement band around the computed budget
+GUIDELINE_AT_SECTIONS = 50   # historical comparison point, not a source-size limit
+CAP_AT_SECTIONS = GUIDELINE_AT_SECTIONS  # legacy alias; no hard cap
+TOLERANCE = 0.10              # advisory comparison band around the estimate
 
 # --- Step 8: master --------------------------------------------------------
 
@@ -85,14 +56,15 @@ MASTER_PER_CAPABILITY = 350   # one Capability block each (measured 347)
 MASTER_PROTOCOL = 900         # Voice + opening protocol + Standing rules (measured 912)
 MASTER_PER_INDEX_ENTRY = 25   # cross-book topic index (measured 23)
 MASTER_INDEX_ALLOWANCE = 600
-MASTER_HARD_STOP = 4_500
+MASTER_GUIDELINE = 4_500
+MASTER_HARD_STOP = MASTER_GUIDELINE  # legacy alias; never an exit-status threshold
 
 DEPTHS = tuple(SCAFFOLD)
 TYPES = tuple(TYPE_FACTOR)
 
 
 def reference_budget(n_sections: int, depth: str = "study", book_type: str = "text") -> int:
-    """Computed target size for one reference file, in tokens."""
+    """Historical planning estimate for one reference file, in estimated tokens."""
     if depth not in DEPTH_FACTOR:
         raise ValueError("depth must be one of %s" % (DEPTHS,))
     if book_type not in TYPE_FACTOR:
@@ -104,19 +76,23 @@ def reference_budget(n_sections: int, depth: str = "study", book_type: str = "te
     return round(SCAFFOLD[depth] + body)
 
 
-def reference_cap(depth: str = "study", book_type: str = "text") -> int:
-    """Hard cap for a cell: the budget at CAP_AT_SECTIONS, rounded UP to the next 500.
-
-    Up, not to nearest: rounding down would let the computed budget exceed its own
-    cap at the boundary, which is the same class of self-contradiction the old 2x2
-    table had. A budget you are told to hit and forbidden to reach is not a budget.
-    """
-    raw = reference_budget(CAP_AT_SECTIONS, depth, book_type)
+def reference_guideline(depth: str = "study", book_type: str = "text") -> int:
+    """Historical 50-section comparison value, not a maximum file size."""
+    raw = reference_budget(GUIDELINE_AT_SECTIONS, depth, book_type)
     return int(math.ceil(raw / 500.0) * 500)
 
 
+def reference_cap(depth: str = "study", book_type: str = "text") -> int:
+    """Compatibility alias for reference_guideline; it does not impose a cap."""
+    return reference_guideline(depth, book_type)
+
+
 def master_budget(n_books: int, n_capabilities: int = 0, index_entries: int = 0) -> int:
-    """Computed target size for the master SKILL.md body, in tokens."""
+    """Historical planning estimate for the core body, not an allowed maximum.
+
+    The index term saturates only inside this diagnostic formula; it does not
+    limit the actual index.
+    """
     index = min(MASTER_PER_INDEX_ENTRY * max(index_entries, 0), MASTER_INDEX_ALLOWANCE)
     return (MASTER_BASE
             + MASTER_PER_BOOK * max(n_books, 0)
@@ -134,8 +110,9 @@ LOADING_DEPTH_RE = re.compile(r"^##[ \t]+Loading depth\b[^\n]*$", re.M | re.I)
 CORE_SECTION_RE = re.compile(r"^##[ \t]+[^\n]+\n(.*?)(?=^##[ \t]+|\Z)", re.M | re.S)
 INDEX_ENTRY_RE = re.compile(r"^\s*[-|]\s*\*\*(.+?)\*\*", re.M)
 FRAMEWORKS_RE = re.compile(r"^##\s+Frameworks\b.*?(?=^##\s|\Z)", re.M | re.S)
-# Mirrors validate_library.py: a technical book is detected from fenced code.
-TECHNICAL_RE = re.compile(r"^```(?!markdown\b)[a-z0-9+#.-]*\s*$", re.M)
+# Shared with validate_library.py so both tools select the same comparison row.
+FENCED_CODE = re.compile(r"^```", re.M)
+PIPE_TABLE_ROW = re.compile(r"^\s*\|.*\|.*\|", re.M)
 
 
 def count_core_sections(body: str) -> int:
@@ -154,7 +131,14 @@ def count_core_sections(body: str) -> int:
 
 
 def detect_type(text: str) -> str:
-    return "technical" if len(TECHNICAL_RE.findall(text)) >= 6 else "text"
+    """Use fenced code or a substantial table block as technical signals.
+
+    A small decision table alone does not change a prose source's classification.
+    This heuristic chooses a comparison estimate, not a content limit.
+    """
+    if len(FENCED_CODE.findall(text)) >= 2 or len(PIPE_TABLE_ROW.findall(text)) >= 12:
+        return "technical"
+    return "text"
 
 
 def find_skill_root(project: Path) -> Path | None:
@@ -185,11 +169,12 @@ def measure_library(project: Path):
         tokens = estimate_tokens(text)
         sections = int(m.group(1)) if m else None
         budget = reference_budget(sections, depth, btype) if sections else None
-        cap = reference_cap(depth, btype)
+        guideline = reference_guideline(depth, btype)
         fw = FRAMEWORKS_RE.search(text)
         rows.append({
             "name": path.name, "sections": sections, "depth": depth, "type": btype,
-            "tokens": tokens, "budget": budget, "cap": cap,
+            "tokens": tokens, "budget": budget, "guideline": guideline,
+            "budget_kind": "advisory", "cap": guideline,  # legacy measurement key
             "frameworks_tokens": estimate_tokens(fw.group(0)) if fw else 0,
         })
 
@@ -204,7 +189,8 @@ def measure_library(project: Path):
             "tokens": estimate_tokens(body), "books": len(refs),
             "capabilities": n_cap, "index_entries": entries,
             "budget": master_budget(len(refs), n_cap, entries),
-            "hard_stop": MASTER_HARD_STOP,
+            "guideline": MASTER_GUIDELINE, "budget_kind": "advisory",
+            "hard_stop": MASTER_GUIDELINE,  # legacy measurement key, not enforced
         }
     return rows, master
 
@@ -216,71 +202,67 @@ def _report(project: Path, strict: bool) -> int:
               file=sys.stderr)
         return 1
 
-    failures, warnings = [], []
+    advisories = []
     width = max(len(r["name"]) for r in rows)
-    print("%-*s %5s %-9s %-6s %8s %8s %8s %7s"
-          % (width, "reference file", "sec", "depth", "type", "tokens", "budget", "cap", "delta"))
+    print("Size estimates and guidelines are advisory; verify source-based allocation separately.")
+    if strict:
+        print("--strict is a compatibility flag; size advisories do not change the exit status.")
+    print("%-*s %5s %-9s %-9s %8s %8s %9s %7s"
+          % (width, "reference file", "sec", "depth", "type", "tokens", "estimate", "guideline", "delta"))
     for r in rows:
-        if r["budget"] is None:
-            print("%-*s %5s %-9s %-6s %8d %8s %8d %7s"
-                  % (width, r["name"], "?", r["depth"], r["type"], r["tokens"], "n/a", r["cap"], "n/a"))
-            warnings.append("%s: no '**Sections**: N' header, so no budget could be computed"
-                            % r["name"])
-            continue
-        delta = (r["tokens"] - r["budget"]) / r["budget"]
-        print("%-*s %5d %-9s %-6s %8d %8d %8d %+6.1f%%"
-              % (width, r["name"], r["sections"], r["depth"], r["type"],
-                 r["tokens"], r["budget"], r["cap"], delta * 100))
-        if r["tokens"] > r["cap"]:
-            failures.append("%s: ~%d tok is over the %d cap for %s/%s. Use the Step 7 cut order — "
-                            "selection, never truncation."
-                            % (r["name"], r["tokens"], r["cap"], r["type"], r["depth"]))
+        delta = None if r["budget"] is None else (r["tokens"] - r["budget"]) / r["budget"]
+        print("%-*s %5s %-9s %-9s %8d %8s %9d %7s"
+              % (width, r["name"], r["sections"] or "?", r["depth"], r["type"],
+                 r["tokens"], r["budget"] if r["budget"] is not None else "n/a",
+                 r["guideline"], "n/a" if delta is None else "%+6.1f%%" % (delta * 100)))
+        if r["tokens"] > r["guideline"]:
+            advisories.append("%s: ~%d tok exceeds the historical %d-token guideline for %s/%s. "
+                              "Review source-supported scope, repetition and loading cost; no automatic cut is required."
+                              % (r["name"], r["tokens"], r["guideline"], r["type"], r["depth"]))
+        if delta is None:
+            advisories.append("%s: no '**Sections**: N' header, so no chapter-based estimate could be computed"
+                              % r["name"])
         elif delta > TOLERANCE:
-            msg = ("%s: ~%d tok is %.0f%% over its %d budget (tolerance %.0f%%)."
-                   % (r["name"], r["tokens"], delta * 100, r["budget"], TOLERANCE * 100))
-            (failures if strict else warnings).append(msg)
+            advisories.append("%s: ~%d tok is %.0f%% above its %d-token planning estimate. "
+                              "Retain necessary arguments, cases and conditions in the source-based allocation."
+                              % (r["name"], r["tokens"], delta * 100, r["budget"]))
         elif delta < -TOLERANCE:
-            warnings.append("%s: ~%d tok is %.0f%% under its %d budget. The budget is a target, "
-                            "not a floor — fine if coverage is complete, but check that every "
-                            "Step 3 item is present or explicitly recorded as dropped."
-                            % (r["name"], r["tokens"], -delta * 100, r["budget"]))
+            advisories.append("%s: ~%d tok is %.0f%% below its %d-token planning estimate. "
+                              "Do not pad; check that retained source content is represented."
+                              % (r["name"], r["tokens"], -delta * 100, r["budget"]))
 
     if master:
-        d = (master["tokens"] - master["budget"]) / master["budget"]
-        print("\n%-*s %5s %-9s %-6s %8d %8d %8d %+6.1f%%"
-              % (width, "SKILL.md (master)", "", "N=%d" % master["books"],
+        delta = (master["tokens"] - master["budget"]) / master["budget"]
+        print("\n%-*s %5s %-9s %-9s %8d %8d %9d %+6.1f%%"
+              % (width, "SKILL.md (core)", "", "N=%d" % master["books"],
                  "C=%d" % master["capabilities"], master["tokens"], master["budget"],
-                 master["hard_stop"], d * 100))
-        if master["tokens"] > master["hard_stop"]:
-            failures.append("SKILL.md body ~%d tok is over the %d hard stop. Apply the Step 8 "
-                            "valves: trim or spill the topic index, consolidate overlapping core "
-                            "sections, and shorten triggers while retaining every reference link."
-                            % (master["tokens"], master["hard_stop"]))
-        elif d > TOLERANCE:
-            msg = ("SKILL.md body ~%d tok is %.0f%% over its %d budget."
-                   % (master["tokens"], d * 100, master["budget"]))
-            (failures if strict else warnings).append(msg)
+                 master["guideline"], delta * 100))
+        if master["tokens"] > master["guideline"]:
+            advisories.append("SKILL.md body ~%d tok exceeds the historical %d-token guideline. "
+                              "Review overlap and routing while preserving supported judgments and reference links."
+                              % (master["tokens"], master["guideline"]))
+        if delta > TOLERANCE:
+            advisories.append("SKILL.md body ~%d tok is %.0f%% above its %d-token planning estimate."
+                              % (master["tokens"], delta * 100, master["budget"]))
 
     dense = [r for r in rows if r["frameworks_tokens"] and r["budget"]]
     if dense:
-        print("\nDensity check — Frameworks & Structure share (measured band 72–77%):")
+        print("\nDensity comparison — Frameworks & Structure share (historical band 72–77%):")
         for r in dense:
             share = r["frameworks_tokens"] / r["tokens"] * 100
-            flag = "" if 65 <= share <= 85 else "   <- outside the measured band"
+            flag = "" if 65 <= share <= 85 else "   <- outside the historical band"
             print("  %-*s %5.1f%%%s" % (width, r["name"], share, flag))
 
-    for w in warnings:
-        print("\nWARN   %s" % w)
-    for f in failures:
-        print("\nERROR  %s" % f)
-    print("\n%d file(s) checked — %d error(s), %d warning(s)"
-          % (len(rows) + (1 if master else 0), len(failures), len(warnings)))
-    return 1 if failures else 0
+    for note in advisories:
+        print("\nADVISORY  %s" % note)
+    print("\n%d file(s) measured — %d size advisories (no length-based failure)"
+          % (len(rows) + (1 if master else 0), len(advisories)))
+    return 0
 
 
 def main() -> int:
     ap = argparse.ArgumentParser(
-        description="Step 7 / Step 8 budgets. Formula and calibration status: SKILL.md.")
+        description="Advisory Step 7 / Step 8 size estimates. Source-based allocation: SKILL.md.")
     ap.add_argument("library", nargs="?", help="path to a generated <library-name>/ to measure")
     ap.add_argument("--sections", type=int, help="compute one reference-file budget")
     ap.add_argument("--depth", choices=DEPTHS, default="study")
@@ -290,21 +272,24 @@ def main() -> int:
     ap.add_argument("--capabilities", type=int, default=0)
     ap.add_argument("--index-entries", type=int, default=0)
     ap.add_argument("--strict", action="store_true",
-                    help="treat over-budget (not just over-cap) as an error — for CI")
-    ap.add_argument("--table", action="store_true", help="print the cap for every cell and exit")
+                    help="compatibility flag; length advisories remain non-failing")
+    ap.add_argument("--table", action="store_true", help="print historical guideline values and exit")
     args = ap.parse_args()
 
     if args.table:
+        print("Historical guidelines in estimated tokens; not maximum lengths.")
         print("%-12s %10s %10s" % ("depth", "text", "technical"))
         for d in DEPTHS:
-            print("%-12s %10d %10d" % (d, reference_cap(d, "text"), reference_cap(d, "technical")))
+            print("%-12s %10d %10d" % (d, reference_guideline(d, "text"), reference_guideline(d, "technical")))
         return 0
 
-    if args.sections:
+    if args.sections is not None:
+        if args.sections < 1:
+            ap.error("--sections must be >= 1")
         b = reference_budget(args.sections, args.depth, args.book_type)
-        c = reference_cap(args.depth, args.book_type)
+        c = reference_guideline(args.depth, args.book_type)
         print("%d sections · %s · %s" % (args.sections, args.depth, args.book_type))
-        print("  budget %d tok  (tolerance %d–%d)  ·  cap %d"
+        print("  estimate %d tok  (comparison band %d–%d)  ·  guideline %d (advisory)"
               % (b, round(b * (1 - TOLERANCE)), round(b * (1 + TOLERANCE)), c))
         return 0
 
@@ -312,7 +297,7 @@ def main() -> int:
         b = master_budget(args.books, args.capabilities, args.index_entries)
         print("N=%d books · C=%d capabilities · %d index entries"
               % (args.books, args.capabilities, args.index_entries))
-        print("  budget %d tok  ·  hard stop %d" % (b, MASTER_HARD_STOP))
+        print("  estimate %d tok  ·  guideline %d (advisory)" % (b, MASTER_GUIDELINE))
         return 0
 
     if args.library:

@@ -16,11 +16,13 @@ All three must pass. CI runs the same commands.
 
 **The prompt states contracts; the tools enforce them. Do not let them drift.**
 
-If you change a budget or a shape rule in `SKILL.md`, change the matching
-constant in `tools/validate_library.py` and add a test. A budget nobody can
-measure is not a budget, and a contract nothing checks is a contract waiting to
-be wrong. `tests/test_validate_library.py::TestHelpers::test_caps_match_skill_md`
-exists precisely to catch this.
+Keep structural requirements and soft sizing guidance distinct. If you change either
+in `SKILL.md`, update the matching behavior in `tools/reference_budget.py` and
+`tools/validate_library.py` and add an observable regression. Sizing conventions
+produce advisories, never a failure solely for length, including under the budget
+CLI's compatibility `--strict` flag. Structural, input and integrity failures remain
+errors. `tests/test_reference_budget.py` and `tests/test_validate_library.py` cover
+both kinds of behavior and keep the tools' shared measurements aligned.
 
 ## Changing `SKILL.md`
 

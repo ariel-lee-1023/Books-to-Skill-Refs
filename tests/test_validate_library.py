@@ -8,7 +8,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
 
-from reference_budget import measure_library, reference_cap  # noqa: E402
+from reference_budget import measure_library, reference_guideline  # noqa: E402
 from validate_library import (  # noqa: E402
     detect_book_type,
     declared_depth,
@@ -39,9 +39,10 @@ class TestGoodLibrary(unittest.TestCase):
     def test_master_within_budget(self):
         self.assertLessEqual(self.rep.facts["master_body_tokens"], 3_500)
 
-    def test_every_reference_under_its_cap(self):
+    def test_reference_measurements_are_advisory(self):
         for name, f in self.rep.facts["references"].items():
-            self.assertLessEqual(f["tokens"], f["cap"], name)
+            self.assertEqual(f["budget_kind"], "advisory", name)
+            self.assertEqual(f["guideline"], f["cap"], name)
 
     def test_project_wraps_one_discoverable_skill(self):
         self.assertEqual(
@@ -271,7 +272,7 @@ class TestHelpers(unittest.TestCase):
 
     def test_detect_book_type_ignores_a_small_decision_table(self):
         # Step 7 asks Decision Rules to use compact tables, so tables alone
-        # must not push a prose book into the technical cap.
+        # must not push a prose book into the technical comparison row.
         doc = "\n".join(["| a | b |", "|---|---|"] + ["| x | y |"] * 4)
         self.assertEqual(detect_book_type(doc), "text")
 
@@ -285,16 +286,16 @@ class TestHelpers(unittest.TestCase):
     def test_declared_depth_falls_back(self):
         self.assertEqual(declared_depth("no declaration here", "study"), "study")
 
-    def test_caps_match_skill_md(self):
-        self.assertEqual(reference_cap("reference", "text"), 8_500)
-        self.assertEqual(reference_cap("study", "text"), 14_000)
-        self.assertEqual(reference_cap("reference", "technical"), 11_000)
-        self.assertEqual(reference_cap("study", "technical"), 19_500)
+    def test_guidelines_match_documented_comparison_values(self):
+        self.assertEqual(reference_guideline("reference", "text"), 8_500)
+        self.assertEqual(reference_guideline("study", "text"), 14_000)
+        self.assertEqual(reference_guideline("reference", "technical"), 11_000)
+        self.assertEqual(reference_guideline("study", "technical"), 19_500)
 
-    def test_technical_caps_exceed_text_caps(self):
+    def test_technical_guidelines_exceed_text_guidelines(self):
         for depth in ("reference", "study"):
-            self.assertGreater(reference_cap(depth, "technical"),
-                               reference_cap(depth, "text"))
+            self.assertGreater(reference_guideline(depth, "technical"),
+                               reference_guideline(depth, "text"))
 
 
 class TestMissingLibrary(unittest.TestCase):

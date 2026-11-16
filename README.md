@@ -207,57 +207,50 @@ Before generating anything, the skill shows a per-book token and cost estimate a
 
 ## Output sizing
 
-A reference file loads *whole* on every consultation, so what it weighs is what every future question about
-that book costs. The budget is **computed, not looked up** — `tools/reference_budget.py` is the single
-definition, and `validate_library.py` and CI measure against the same function.
+Core and reference length is determined by the material actually read: necessary arguments, examples,
+procedures, conditions, exceptions and the expert's reasoning responsibilities. Record source-linked
+allocations, counting units, actual sizes and justified deviations in the generated `fidelity-ledger/`.
+A completed allocation plan does not mean the prose has already been revised to implement it.
+
+A reference file normally loads whole, so measure its loading cost separately. The existing
+`tools/reference_budget.py` formula is a conventional planning reference shared with the library
+validator, not an acceptance threshold:
 
 ```
-scaffold = 2,250 study | 1,700 reference        # reference drops the Worked Example
+scaffold = 2,250 study | 1,700 reference
 body     = (1,050 + 1,500 × √n_sections) × depth_factor × type_factor
              depth: study 1.00 · reference 0.55    type: text 1.00 · technical 1.45
-budget   = scaffold + body                      # a target, ±10% — never a floor
-cap      = budget at 50 sections, rounded up to the next 500
+estimate = scaffold + body                      # ±10% advisory comparison band
+reference guideline = estimate at 50 sections, rounded up to the next 500
 ```
 
-| | `DEPTH=reference` | `DEPTH=study` |
+| Conventional reference (estimated tokens) | `DEPTH=reference` | `DEPTH=study` |
 |---|---|---|
-| Text-heavy book | cap **8,500** | cap **14,000** |
-| Technical book | cap **11,000** | cap **19,500** |
+| Text-heavy book | **8,500** | **14,000** |
+| Technical book | **11,000** | **19,500** |
 
-**Why this form.** Deciding what to measure came first, and everything else follows from it. `n_sections` is
-the book's own top-level structure, read off the table of contents before a line of the file exists — not the
-number of blocks the writer ends up producing, because the remedy for a book projecting over budget is to merge
-thin sections until it fits, so a budget priced on blocks written is one its own remedy dissolves, and a
-quantity that moves when you apply the control cannot be the input that sets it. The measurement agrees: across
-a five-book library, blocks written spanned 7.3× while the finished files spanned 1.36×, and the book's own
-section count predicts file size at r = +0.85 against +0.53 for blocks written.
+These are **soft references**. Books with more than 50 sections can have larger estimates and
+source-supported allocations. `n_sections` is the source's own table-of-contents structure, not the
+number of blocks subsequently written. The formula was fitted to five hand-written `study`/`text`
+files from one English narrative-nonfiction library (mean error 4.9%, max 8.7%); the other multipliers
+were not fitted. Neither that sample nor the historical density band of 50–70 tokens per retained
+item establishes the right compression for another corpus.
 
-The functional form is a claim about the material rather than a matter of taste. Cost per section *falls* as a
-book thickens — 462 tokens per section at eleven sections, 287 at twenty-five — because a thick book gets
-merged and compressed instead of paid for chapter by chapter, so the response has to be concave, and a linear
-allowance over-budgets a thick book by roughly 60% in the one direction that produces bloat and collides with
-the cap. A square root is the plainest concavity consistent with that measurement and adds nothing to tune. The
-rest of the model is deliberately thin: `Frameworks & Structure` is 72–77% of a finished file and carries
-nearly all of its variance while everything else measured near-constant, so the formula is a constant plus a
-single term — a coefficient with nothing varying underneath it is a knob that can only be turned wrong.
+The always-loaded core has a conventional **4,500 estimated-token** review point. Its historical
+planning estimate is `300 + 75 × N books + 350 × C core sections + 900 shared voice/interaction +
+min(25 × index entries, 600)`. Both tools count nonempty level-two sections before `Loading depth`,
+or legacy Capability headings. The 600 term only bounds the estimate. An inline Topic Index of about
+**40 entries / 600 tokens** is likewise a navigation convention, not a maximum permitted size.
 
-The cap answers a different question from the budget — not what this book supports, but what a reader will
-afford in one load — so it is applied to the estimate afterwards instead of folded into it, and a book over it
-comes back down by selection, never truncation (`SKILL.md` Step 7 states the cut order). What gets checked
-after writing is density rather than length, 50–70 tokens per retained named item, so a thin book that lands
-under budget with full coverage passes and a padded one that hit its number does not.
+Remove redundant explanations and keep substantive distinctions. A necessary longer argument or
+index is acceptable with its source-based rationale; do not reduce depth, delete useful examples or
+ask to split solely to satisfy a number. Split or relocate material when task routing and readability
+benefit. Actual host context limits remain separate resource constraints.
 
-Fitted against five hand-written reference files from a single library, all `study`/`text`: mean 4.9%, max
-8.7%. The `reference` and `technical` multipliers are back-solved from the midpoints of the table this replaces
-rather than fitted, since no data exists for those three cells — treat the structure as settled and the
-constants as provisional.
-
-Master `SKILL.md` is always loaded, so its budget scales with the library: `300 + 75 × N books + 350 × C
-core reasoning sections + 900 shared voice/interaction + optional index (≤600)`, with a **hard stop at 4,500**. Past that the cross-book topic
-index can spill to `references/topic-index.md`. The expert core comes first; the loading table stays in
-the master after the core, with direct links to every source. Both tools count nonempty level-two sections
-before `Loading depth` for the core allowance; legacy Capability headings still work. The coefficients are
-provisional for this prose format, and the ceiling is unchanged.
+The budget CLI and library validator report length differences as advisories, including with
+`reference_budget.py --strict`. Structural, input and integrity errors still fail. Current APIs use
+`reference_guideline`, `GUIDELINE_AT_SECTIONS` and `MASTER_GUIDELINE`; legacy `cap` / `hard_stop` fields
+and aliases remain for compatibility and carry no enforcement meaning.
 
 ## Tools
 
@@ -270,8 +263,8 @@ python tools/probe_structure.py full_text.txt --source book.pdf               # 
 python tools/clean_slice.py full_text.txt --range 4,2823 --stats-only         # what is this slice costing?
 
 # checking output
-python tools/reference_budget.py --sections 22               # what should this book cost?
-python tools/reference_budget.py my-library/ # is the wrapped project inside its budgets?
+python tools/reference_budget.py --sections 22               # conventional planning estimate
+python tools/reference_budget.py my-library/ # compare actual sizes with advisory references
 python tools/validate_library.py my-library/ # .agents layout and content contract satisfied?
 python tools/scan_generated_skill.py my-library/.agents/skills/my-library --strict # injected instructions?
 python tools/validate_skill.py SKILL.md --lens all            # valid on every host?
@@ -301,8 +294,9 @@ silently defeat the pre-generation cost gate on any Chinese, Japanese, or Thai s
 
 **`validate_library.py`** turns the "should" statements in `SKILL.md` into executable assertions against a
 generated project: exactly one `.agents/skills/<name>/SKILL.md` exists, its directory matches frontmatter `name`, every reference file sits inside that skill's `references/`, every reference file
-is reachable from the loading table, no loading link dangles, the topic index honours the ≥2-book rule, the master is under
-its hard stop, and each reference file is inside its cap for its detected type and declared depth. It accepts the new `Loading depth` table and warns on legacy book-router masters. It checks structure,
+is reachable from the loading table, no loading link dangles, and the topic index honours the ≥2-book rule.
+It reports core, index and reference sizes against advisory conventions without failing on length alone.
+It accepts the new `Loading depth` table and warns on legacy book-router masters. It checks structure,
 not whether the expert makes good judgments; Step 8 requires an editorial review against realistic requests
 before Step 8.5 runs the tools.
 
@@ -334,8 +328,9 @@ For a pure structural distillation with zero cheatsheet residue, delete the `## 
 ## Contributing
 
 See [CONTRIBUTING.md](CONTRIBUTING.md). The short version: the prompt states contracts and the tools enforce them
-— if you change a budget in `SKILL.md`, change the matching constant in `tools/reference_budget.py` (the single
-definition, which `validate_library.py` and CI both import) and add a test. Run the suite before opening a PR.
+— keep structural requirements and soft sizing guidance distinct. Changes to sizing guidance must match the
+advisories in `tools/reference_budget.py`, `validate_library.py` and CI, with regressions showing that size alone
+does not reject a source-supported artifact. Run the suite before opening a PR.
 
 For MIT-licensed generated repositories, `LICENSE` contains only the standard license text and copyright notice. Scope explanations and exclusions for source books belong in the generated README's License section. The local author is Ariel Lee; the 2026 notice is `Copyright (c) 2026 Ariel Lee`. The published-repository validator rejects altered MIT terms or added scope paragraphs.
 

@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- Make all output-length conventions advisory: retain the reference-file, core and Topic Index
+  numbers as planning references, with source-based allocations and documented deviations.
+  Remove mandatory cutting, depth reduction and approval requests triggered solely by those
+  numbers; preserve structural, source-integrity and actual resource constraints.
+- Align sizing tools, validation and CI so a length advisory never fails, including the budget
+  CLI's compatibility `--strict` mode. Share reference type detection, report oversized files
+  even when section metadata is absent, and retain legacy cap names only as compatibility aliases.
+
 - Align source-reference prose with persona-distiller's direct-statement contract: preserve reasoning, causal conditions and attribution without author-reporting frames, keep editor-invented extensions outside runtime references, and require recorded evidence review during creation, upgrades/fold-ins and before delivery. Update the reference template, project instructions and published-repository checks.
 - Added a reusable expert README template with ordered sections and Mermaid workflow, repository/loading and source-responsibility diagrams. Keep first-person introductions expanded directly below the title and repository layout before sources; route new builds, fold-ins and README maintenance to the template.
 - Keep MIT license files limited to standard license text and copyright notices; put scope and third-party exclusions in the README. Record Ariel Lee as the local author and validate declared MIT text in published repositories, including regression coverage for appended scope notes.

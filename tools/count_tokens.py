@@ -3,12 +3,13 @@
 
 A CLI over `bookrefs.tokens`, which holds the canonical implementation and the
 explanation of why this is not a word-split estimate. Keeping one definition
-means the extractor's metadata, the cost gate, the budget caps and the library
-validator cannot drift apart.
+means extraction metadata, reading-cost reviews, advisory sizing and library
+validation use the same measurement method.
 
-SKILL.md sets hard token budgets (Step 7's per-reference caps, Step 8's master
-hard stop, Step 2.6's 4x input gate). A budget nobody can measure is not a
-budget; this is the instrument those rules are checked with.
+Step 7 reference and Step 8 core lengths are planning conventions, not rejection
+thresholds. The Step 2.6 reading/output ratio is a review signal; actual authorized
+source-processing limits remain separate. Token estimates do not establish source
+coverage or the necessary length of a source-grounded explanation.
 """
 
 from __future__ import annotations

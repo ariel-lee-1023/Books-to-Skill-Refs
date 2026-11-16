@@ -170,7 +170,10 @@ restore it and shorten lower-value material instead. Spend more of the canonical
 budget on prerequisites, exceptions and distinctions that change decisions, even if they occupy
 little of the source. Shorten sections whose removal does not impair representative tasks.
 Chapter-count formulas remain provisional planning targets; they do not establish usefulness.
-Preserve hard load caps for normal whole-book delivery. If the task evidence cannot fit those
-caps, report the architectural constraint and evaluate a targeted-loading variant explicitly
-before changing the delivery contract. Run the untouched final suite once after selecting the
-candidate; repeated success on development tasks is not broader validation.
+Treat the historical whole-book and core sizing numbers as soft references. Preserve necessary
+source-supported conditions and record the reason for a larger allocation; a formula difference
+alone does not require truncation or a targeted-loading experiment. Measure actual context use.
+If a real host resource limit prevents the intended loading, report that constraint and evaluate
+an appropriate loading variant before changing the delivery contract. Run the untouched final
+suite once after selecting the candidate; repeated success on development tasks is not broader
+validation.

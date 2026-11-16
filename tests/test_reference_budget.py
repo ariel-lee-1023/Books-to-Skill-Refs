@@ -1,12 +1,9 @@
-"""Tests for tools/reference_budget.py — the Step 7 / Step 8 budget formulas.
+"""Advisory sizing formulas, shared measurements and non-failing length checks."""
 
-The properties asserted here are the ones the formula exists to guarantee, not
-just its arithmetic: sub-linear growth in section count (the defect that made a
-linear per-section allowance over-budget thick books), internal consistency
-between budget and cap (the defect that made the old 2x2 table unsatisfiable for
-a 26-chapter technical book), and the ordering the depth/type multipliers encode.
-"""
-
+import json
+import shutil
+import subprocess
+import tempfile
 import sys
 import unittest
 from pathlib import Path
@@ -14,13 +11,14 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
 
 from reference_budget import (  # noqa: E402
-    CAP_AT_SECTIONS,
-    MASTER_HARD_STOP,
+    GUIDELINE_AT_SECTIONS,
+    MASTER_GUIDELINE,
     TOLERANCE,
     count_core_sections,
     master_budget,
     measure_library,
     reference_budget,
+    reference_guideline,
     reference_cap,
 )
 
@@ -53,25 +51,21 @@ class TestReferenceBudget(unittest.TestCase):
             self.assertGreater(reference_budget(n, book_type="technical"),
                                reference_budget(n, book_type="text"))
 
-    def test_budget_never_exceeds_its_own_cap_within_range(self):
-        """The old 2x2 table was unsatisfiable for a 26-section technical book."""
+    def test_more_source_sections_can_exceed_the_comparison_guideline(self):
         for depth in ("study", "reference"):
             for book_type in ("text", "technical"):
-                cap = reference_cap(depth, book_type)
-                for n in range(1, CAP_AT_SECTIONS + 1):
-                    self.assertLessEqual(
-                        reference_budget(n, depth, book_type), cap,
-                        msg=f"{n} sections {depth}/{book_type} exceeds its own cap",
-                    )
+                self.assertGreater(reference_budget(100, depth, book_type),
+                                   reference_guideline(depth, book_type))
 
-    def test_cap_is_the_budget_at_the_stated_section_count_rounded_up(self):
+    def test_guideline_preserves_the_historical_comparison_point(self):
         for depth in ("study", "reference"):
             for book_type in ("text", "technical"):
-                raw = reference_budget(CAP_AT_SECTIONS, depth, book_type)
-                cap = reference_cap(depth, book_type)
-                self.assertGreaterEqual(cap, raw)
-                self.assertLess(cap - raw, 500)
-                self.assertEqual(cap % 500, 0)
+                raw = reference_budget(GUIDELINE_AT_SECTIONS, depth, book_type)
+                guideline = reference_guideline(depth, book_type)
+                self.assertGreaterEqual(guideline, raw)
+                self.assertLess(guideline - raw, 500)
+                self.assertEqual(guideline % 500, 0)
+                self.assertEqual(reference_cap(depth, book_type), guideline)
 
     def test_rejects_bad_inputs(self):
         with self.assertRaises(ValueError):
@@ -100,17 +94,17 @@ class TestMasterBudget(unittest.TestCase):
         """The old formula had no term for the behaviour blocks, so it read 3.3x under."""
         self.assertGreater(master_budget(5, 4), master_budget(5, 0))
 
-    def test_index_allowance_is_capped(self):
+    def test_index_diagnostic_saturates_without_constraining_actual_index(self):
         self.assertEqual(master_budget(5, 4, 40), master_budget(5, 4, 400))
 
-    def test_calibration_library_is_inside_budget_and_stop(self):
+    def test_calibration_library_matches_historical_estimate(self):
         budget = master_budget(n_books=5, n_capabilities=4, index_entries=14)
         actual = 3_158
         self.assertLessEqual(abs(budget - actual) / actual, TOLERANCE)
-        self.assertLess(actual, MASTER_HARD_STOP)
+        self.assertLess(actual, MASTER_GUIDELINE)
 
-    def test_a_normal_library_fits_under_the_hard_stop(self):
-        self.assertLess(master_budget(10, 4, 24), MASTER_HARD_STOP)
+    def test_estimate_can_exceed_core_guideline(self):
+        self.assertGreater(master_budget(20, 10, 40), MASTER_GUIDELINE)
 
 
 class TestMeasureLibrary(unittest.TestCase):
@@ -126,21 +120,103 @@ class TestMeasureLibrary(unittest.TestCase):
             "## Voice\nProse.\n## Capability: Explain\nMethod.\n"
             "## Which book for which job\nLinks.\n"), 1)
 
-    def test_good_fixture_is_within_budget(self):
+    def test_good_fixture_measurements_include_advisory_guidelines(self):
         rows, master = measure_library(FIXTURES / "good-library")
         self.assertTrue(rows)
         self.assertIsNotNone(master)
         for row in rows:
-            self.assertLessEqual(row["tokens"], row["cap"])
+            self.assertEqual(row["budget_kind"], "advisory")
+            self.assertEqual(row["guideline"], row["cap"])
 
-    def test_over_budget_fixture_breaches_its_cap(self):
+    def test_large_fixture_exceeds_historical_guideline(self):
         rows, _ = measure_library(FIXTURES / "over-budget-library")
-        self.assertTrue(any(r["tokens"] > r["cap"] for r in rows),
-                        "the over-budget fixture must breach a cap, or CI proves nothing")
+        self.assertTrue(any(r["tokens"] > r["guideline"] for r in rows),
+                        "the fixture must exceed the guideline to exercise size advisories")
 
     def test_missing_sections_header_yields_no_budget(self):
         rows, _ = measure_library(FIXTURES / "over-budget-library")
         self.assertTrue(all(r["sections"] is None or r["budget"] is not None for r in rows))
+
+
+class TestAdvisorySizing(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.root = Path(self.tmp.name) / "library"
+        shutil.copytree(FIXTURES / "good-library", self.root)
+        self.skill = self.root / ".agents/skills/test-persuasion-library"
+        self.reference = self.skill / "references/reference-cialdini-influence.md"
+        self.master = self.skill / "SKILL.md"
+
+    def cli(self, script, *args):
+        return subprocess.run([sys.executable, str(Path(__file__).resolve().parents[1] /
+                              "tools" / script), *map(str, args)], capture_output=True, text=True)
+
+    def test_long_core_and_reference_are_advisory_even_with_strict(self):
+        self.reference.write_text(self.reference.read_text() + "\n" + "evidence " * 24000)
+        self.master.write_text(self.master.read_text() + "\n" + "reasoning " * 8000)
+        for flags in [(), ("--strict",)]:
+            with self.subTest(flags=flags):
+                result = self.cli("reference_budget.py", self.root, *flags)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertIn("ADVISORY", result.stdout)
+                self.assertIn("SKILL.md body", result.stdout)
+                self.assertIn(self.reference.name, result.stdout)
+        result = self.cli("validate_library.py", self.root, "--json")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        report = json.loads(result.stdout)
+        self.assertEqual(report["errors"], [])
+        self.assertTrue(report["warnings"])
+        self.assertGreater(report["facts"]["master_body_tokens"], MASTER_GUIDELINE)
+        ref = report["facts"]["references"][self.reference.name]
+        self.assertGreater(ref["tokens"], ref["guideline"])
+        self.assertEqual(ref["budget_kind"], "advisory")
+
+    def test_missing_sections_does_not_hide_large_file_advisory(self):
+        import re
+        text = re.sub(r"\*\*Sections\*\*:\s*~?[0-9]+", "", self.reference.read_text())
+        self.reference.write_text(text + "\n" + "evidence " * 24000)
+        result = self.cli("reference_budget.py", self.root, "--strict")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("no '**Sections**: N'", result.stdout)
+        self.assertIn("exceeds the historical", result.stdout)
+        self.assertIn("ADVISORY", result.stdout)
+        result = self.cli("validate_library.py", self.root, "--json")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        report = json.loads(result.stdout)
+        self.assertTrue(any("historical" in w for w in report["warnings"]))
+
+    def test_measurement_tools_agree_for_code_and_table_sources(self):
+        from validate_library import validate
+        original = self.reference.read_text()
+        for extra in ["\n```python\nx = 1\n```\n", "\n" + "| x | y |\n" * 12]:
+            with self.subTest(extra=extra):
+                self.reference.write_text(original + extra)
+                rows, _ = measure_library(self.root)
+                row = next(r for r in rows if r["name"] == self.reference.name)
+                other = validate(self.root).facts["references"][self.reference.name]
+                self.assertEqual(row["type"], "technical")
+                self.assertEqual(row["type"], other["type"])
+                self.assertEqual(row["guideline"], other["guideline"])
+
+    def test_large_topic_index_is_advisory(self):
+        text = self.master.read_text().split("## Cross-book Topic Index")[0]
+        entries = "\n".join("- **A useful navigation phrase number %d** → cialdini-influence, carnegie-persuasion" % i
+                            for i in range(60))
+        self.master.write_text(text + "## Cross-book Topic Index\n" + entries + "\n")
+        result = self.cli("validate_library.py", self.root, "--json")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        report = json.loads(result.stdout)
+        self.assertEqual(report["facts"]["topic_index_entries"], 60)
+        self.assertTrue(any("entry guideline" in w for w in report["warnings"]))
+        self.assertTrue(any("token guideline" in w for w in report["warnings"]))
+
+    def test_missing_inputs_and_invalid_structure_still_fail(self):
+        self.assertEqual(self.cli("reference_budget.py", self.root / "absent").returncode, 1)
+        self.assertEqual(self.cli("reference_budget.py", "--sections", 0).returncode, 2)
+        result = self.cli("validate_library.py", FIXTURES / "bad-library", "--json")
+        self.assertEqual(result.returncode, 1)
+        self.assertTrue(json.loads(result.stdout)["errors"])
 
 
 if __name__ == "__main__":

@@ -7,7 +7,7 @@ The repository's CI validates *its own* SKILL.md. Nothing validated the thing
 the skill actually promises to produce: an expert core with loading triggers plus one
 reference file per book, laid out as a directly discoverable Agent Skills
 project (`.agents/skills/<name>/SKILL.md`, with supporting files under that
-skill's `references/`), inside stated token budgets.
+skill's `references/`), with advisory size measurements.
 This turns the "should" statements in SKILL.md into executable assertions.
 
 Usage
@@ -32,12 +32,14 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from count_tokens import estimate_tokens, strip_frontmatter  # noqa: E402
 from reference_budget import (  # noqa: E402
-    MASTER_HARD_STOP,
+    MASTER_GUIDELINE,
+    MASTER_INDEX_ALLOWANCE,
     TOLERANCE,
     count_core_sections,
+    detect_type,
     master_budget,
     reference_budget,
-    reference_cap,
+    reference_guideline,
 )
 
 # --- contract constants, mirroring SKILL.md -------------------------------
@@ -46,7 +48,8 @@ from reference_budget import (  # noqa: E402
 # CI step and the skill's own Step 7/8 prose cannot drift apart. Only the
 # contract constants that are unique to this file stay here.
 
-TOPIC_INDEX_MAX_ENTRIES = 40       # Step 8
+TOPIC_INDEX_GUIDELINE_ENTRIES = 40  # Step 8, advisory
+TOPIC_INDEX_MAX_ENTRIES = TOPIC_INDEX_GUIDELINE_ENTRIES  # legacy alias
 TOPIC_INDEX_MIN_BOOKS = 2          # the >=2-book inclusion rule
 
 SECTIONS_DECLARED = re.compile(r"\*\*Sections\*\*:\s*~?([0-9]+)")
@@ -63,8 +66,6 @@ REQUIRED_REFERENCE_SECTIONS = ("Mental Model", "Frameworks & Structure", "Key Ta
 MD_LINK = re.compile(r"\[([^\]]+)\]\(([^)]+)\)")
 SECTION = re.compile(r"^##\s+(.*)$", re.MULTILINE)
 FRONTMATTER = re.compile(r"\A---\n(.*?)\n---\n", re.DOTALL)
-FENCED_CODE = re.compile(r"^```", re.MULTILINE)
-PIPE_TABLE_ROW = re.compile(r"^\s*\|.*\|.*\|", re.MULTILINE)
 DEPTH_DECL = re.compile(r"\*\*Depth\*\*:\s*(reference|study)", re.IGNORECASE)
 INDEX_ENTRY = re.compile(r"^[-*]\s+(.*?)(?:→|->)(.*)$", re.MULTILINE)
 
@@ -143,16 +144,8 @@ def find_section(sections: dict[str, str], needle: str) -> tuple[str, str] | Non
 
 
 def detect_book_type(text: str) -> str:
-    """Classify a reference file as technical or text.
-
-    Mirrors Step 3's tripwire signals. Fenced code is decisive; pipe tables are
-    not, because Step 7 explicitly asks Decision Rules to use compact tables.
-    """
-    if len(FENCED_CODE.findall(text)) >= 2:  # an opening and a closing fence
-        return "technical"
-    if len(PIPE_TABLE_ROW.findall(text)) >= 12:
-        return "technical"
-    return "text"
+    """Use the same advisory book-type classification as the budget tool."""
+    return detect_type(text)
 
 
 def declared_depth(text: str, fallback: str) -> str:
@@ -287,15 +280,16 @@ def check_master_budget(master_text: str, n_books: int, index_entries: int, rep:
     rep.facts["master_budget"] = budget
     rep.facts["master_capabilities"] = n_caps
 
-    if body > MASTER_HARD_STOP:
-        rep.error(f"SKILL.md body is ~{body:,} tokens, over the {MASTER_HARD_STOP:,} hard stop. "
-                  f"It is always loaded — apply the Step 8 valves in order: spill the Topic Index "
-                  f"to topic-index.md, consolidate overlapping core sections, then shorten "
-                  f"loading triggers while preserving all reference links.")
-    elif body > round(budget * (1 + TOLERANCE)):
-        rep.warn(f"SKILL.md body is ~{body:,} tokens, over its ~{budget:,} scaling budget "
+    rep.facts["master_guideline"] = MASTER_GUIDELINE
+    rep.facts["budget_kind"] = "advisory"
+    if body > MASTER_GUIDELINE:
+        rep.warn(f"SKILL.md body is ~{body:,} tokens, above the historical {MASTER_GUIDELINE:,} "
+                 "guideline. Review source-based allocation, overlap and loading cost; "
+                 "this is not a length failure.")
+    if body > round(budget * (1 + TOLERANCE)):
+        rep.warn(f"SKILL.md body is ~{body:,} tokens, above its ~{budget:,} planning estimate "
                  f"(300 + 75x{n_books} + 350x{n_caps} + 900 + index) by more than the "
-                 f"{TOLERANCE:.0%} tolerance. Still under the {MASTER_HARD_STOP:,} hard stop.")
+                 f"{TOLERANCE:.0%} comparison band. Necessary supported content may exceed it.")
 
 
 def check_router(master_text: str, lib: Path, refs: list[Path], rep: Report) -> None:
@@ -380,8 +374,12 @@ def check_topic_index(master_text: str, lib: Path, refs: list[Path], rep: Report
             if s and s not in known:
                 rep.warn(f"topic index entry '{label}' points at unknown book '{s}'")
 
-    if len(entries) > TOPIC_INDEX_MAX_ENTRIES:
-        rep.warn(f"topic index has {len(entries)} entries, over the ~{TOPIC_INDEX_MAX_ENTRIES} ceiling")
+    if len(entries) > TOPIC_INDEX_GUIDELINE_ENTRIES:
+        rep.warn(f"topic index has {len(entries)} entries, above the ~{TOPIC_INDEX_GUIDELINE_ENTRIES} "
+                 "entry guideline; review navigation usefulness")
+    if tokens > MASTER_INDEX_ALLOWANCE:
+        rep.warn(f"topic index is ~{tokens:,} tokens, above the ~{MASTER_INDEX_ALLOWANCE} "
+                 "token guideline; consider a separate index if it improves loading")
 
     return tokens
 
@@ -390,27 +388,28 @@ def check_reference(path: Path, master_depth: str, rep: Report) -> None:
     text = path.read_text(encoding="utf-8")
     depth = declared_depth(text, master_depth)
     book_type = detect_book_type(text)
-    cap = reference_cap(depth, book_type)
+    guideline = reference_guideline(depth, book_type)
     tokens = estimate_tokens(text)
     declared = SECTIONS_DECLARED.search(text)
     sections = int(declared.group(1)) if declared else None
     budget = reference_budget(sections, depth, book_type) if sections else None
     rep.facts.setdefault("references", {})[path.name] = {
-        "tokens": tokens, "cap": cap, "depth": depth, "type": book_type,
+        "tokens": tokens, "guideline": guideline, "cap": guideline,  # legacy key, advisory
+        "budget_kind": "advisory", "depth": depth, "type": book_type,
         "sections": sections, "budget": budget,
     }
 
-    if tokens > cap:
-        rep.error(f"{path.name} is ~{tokens:,} tokens, over the {cap:,} cap for "
-                  f"{book_type}/{depth}. This file loads whole on every consultation — "
-                  f"apply Step 7's cut order rather than truncating.")
-    elif budget is None:
-        rep.warn(f"{path.name} has no `**Sections**: N` in its header line, so its Step 7 "
-                 f"budget cannot be computed — only the {cap:,} cap could be checked")
+    if tokens > guideline:
+        rep.warn(f"{path.name} is ~{tokens:,} tokens, above the historical {guideline:,} "
+                 f"guideline for {book_type}/{depth}. Review source-supported scope, repetition "
+                 "and loading cost; necessary content is not rejected for length.")
+    if budget is None:
+        rep.warn(f"{path.name} has no `**Sections**: N` in its header line, so its chapter-based "
+                 f"estimate cannot be computed; the {guideline:,} guideline remains advisory")
     elif tokens > round(budget * (1 + TOLERANCE)):
-        rep.warn(f"{path.name} is ~{tokens:,} tokens against a computed budget of {budget:,} "
-                 f"for {sections} sections ({book_type}/{depth}), over the {TOLERANCE:.0%} "
-                 f"tolerance. Merge adjacent thin sections before trimming evidence.")
+        rep.warn(f"{path.name} is ~{tokens:,} tokens against a planning estimate of {budget:,} "
+                 f"for {sections} sections ({book_type}/{depth}), above the {TOLERANCE:.0%} "
+                 "comparison band. Review the source-based allocation without trimming necessary evidence.")
 
     if not re.match(r"^#\s+\S", text, re.MULTILINE):
         rep.error(f"{path.name} has no `# <Title>` heading")
@@ -508,8 +507,8 @@ def main(argv: list[str] | None = None) -> int:
             print(f"Library project: {args.library}  ({rep.facts.get('books', 0)} book(s))")
             print(f"Skill root: {rep.facts.get('skill_root', 'not found')}")
             for name, f in sorted(refs.items()):
-                mark = "!" if f["tokens"] > f["cap"] else " "
-                print(f"  {mark} {name:<{width}}  {f['tokens']:>7,} / {f['cap']:>6,} tok"
+                mark = "!" if f["tokens"] > f["guideline"] else " "
+                print(f"  {mark} {name:<{width}}  {f['tokens']:>7,} tok; guideline {f['guideline']:>6,} (advisory)"
                       f"  [{f['type']}/{f['depth']}]")
             if "master_body_tokens" in rep.facts:
                 print(f"    {'SKILL.md (always loaded)':<{width}}  "
