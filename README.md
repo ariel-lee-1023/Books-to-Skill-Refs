@@ -37,6 +37,9 @@ The master `SKILL.md` is kept small because it is *always loaded*; the reference
 
 After its title, the master states the source corpus language as its default output language, using
 the principal language for a multilingual corpus. It switches only on an explicit user request.
+
+The core itself uses the principal corpus language. Each reference is written directly from its source edition in that edition’s language, so one library can contain references in several languages. An explicit language request for an individual file overrides its default. References being corrected for language are re-distilled from the source. [File language rule](SKILL.md#writing-language-for-the-core-and-each-reference)
+
 The expert then speaks in connected first-person prose: what problems it helps solve, what it
 notices first, how it decides between competing explanations or actions, what changes its judgment,
 and how it works with the user. These commitments come from the books and the user's purpose.

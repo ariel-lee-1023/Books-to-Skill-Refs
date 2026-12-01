@@ -1,5 +1,6 @@
 """Tests for tools/validate_library.py — the SKILL.md contracts as assertions."""
 
+import re
 import sys
 import shutil
 import tempfile
@@ -124,6 +125,27 @@ class TestExpertMaster(unittest.TestCase):
         self.assertEqual(rep.facts["master_capabilities"], 3)
         self.assertEqual(rep.facts["master_capabilities"], measured["capabilities"])
         self.assertEqual(rep.facts["master_budget"], measured["budget"])
+
+    def test_localized_runtime_files_keep_structural_keys(self):
+        # A source can differ in language from the rest of the corpus.
+        path = self.master.parent / "references" / "reference-cialdini-influence.md"
+        labels = {"Mental Model": "判斷方法", "Frameworks & Structure": "架構",
+                  "Worked Example": "實例", "Decision Rules & Judgment": "審讀規則",
+                  "Key Takeaways": "要點"}
+        reference = path.read_text(encoding="utf-8")
+        for key, title in labels.items():
+            reference = re.sub(r"^## " + re.escape(key) + r"[^\n]*$",
+                               f"## {title} <!-- {key} -->", reference, flags=re.M)
+        path.write_text(reference, encoding="utf-8")
+        self.rewrite("## Loading depth (host-agent note)", "## 選讀指引 <!-- Loading depth -->")
+        self.rewrite("## Cross-book Topic Index", "## 索引 <!-- Cross-book Topic Index -->")
+        report = validate(self.project)
+        self.assertEqual(report.errors + report.warnings, [], messages(report))
+        refs, master = measure_library(self.project)
+        self.assertEqual(master["capabilities"], 3)
+        self.assertEqual(master["index_entries"], 2)
+        ref = next(r for r in refs if r["name"] == path.name)
+        self.assertGreater(ref["frameworks_tokens"], 0)
 
     def test_trigger_links_still_detect_missing_and_orphan_sources(self):
         self.rewrite("references/reference-cialdini-influence.md",

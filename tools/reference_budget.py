@@ -106,10 +106,20 @@ def master_budget(n_books: int, n_capabilities: int = 0, index_entries: int = 0)
 SECTIONS_RE = re.compile(r"\*\*Sections\*\*:\s*~?([0-9]+)")
 DEPTH_RE = re.compile(r"\*\*Depth\*\*:\s*(study|reference)", re.I)
 CAPABILITY_RE = re.compile(r"^##\s+Capability\b", re.M)
-LOADING_DEPTH_RE = re.compile(r"^##[ \t]+Loading depth\b[^\n]*$", re.M | re.I)
+
+
+def keyed_heading(legacy_prefix: str, key: str) -> str:
+    """Match an English heading or its localized label with a trailing structural key."""
+    return (rf"^##[ \t]+(?:{re.escape(legacy_prefix)}\b[^\n]*|"
+            rf"[^\n]*<!--[ \t]*{re.escape(key)}[ \t]*-->[ \t]*)$")
+
+
+LOADING_DEPTH_RE = re.compile(keyed_heading("Loading depth", "Loading depth"), re.M | re.I)
+TOPIC_INDEX_RE = re.compile(keyed_heading("Cross-book", "Cross-book Topic Index"), re.M | re.I)
 CORE_SECTION_RE = re.compile(r"^##[ \t]+[^\n]+\n(.*?)(?=^##[ \t]+|\Z)", re.M | re.S)
 INDEX_ENTRY_RE = re.compile(r"^\s*[-|]\s*\*\*(.+?)\*\*", re.M)
-FRAMEWORKS_RE = re.compile(r"^##\s+Frameworks\b.*?(?=^##\s|\Z)", re.M | re.S)
+FRAMEWORKS_RE = re.compile(keyed_heading("Frameworks", "Frameworks & Structure")
+                          + r".*?(?=^##[ \t]|\Z)", re.M | re.S | re.I)
 # Shared with validate_library.py so both tools select the same comparison row.
 FENCED_CODE = re.compile(r"^```", re.M)
 PIPE_TABLE_ROW = re.compile(r"^\s*\|.*\|.*\|", re.M)
@@ -183,7 +193,7 @@ def measure_library(project: Path):
     if master_path.exists():
         body = strip_frontmatter(master_path.read_text(encoding="utf-8"))
         n_cap = count_core_sections(body)
-        idx_part = re.split(r"^##\s+Cross-book", body, flags=re.M)
+        idx_part = TOPIC_INDEX_RE.split(body, maxsplit=1)
         entries = len(INDEX_ENTRY_RE.findall(idx_part[1])) if len(idx_part) > 1 else 0
         master = {
             "tokens": estimate_tokens(body), "books": len(refs),

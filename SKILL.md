@@ -69,7 +69,7 @@ In that situation, apply this tool's **discipline**, not its **output shape**:
 - Carry over: structure-over-summary, the author's own terminology preserved exactly, density over
   length, front-loading, never copying raw text verbatim, the per-book sliced-reading method, and the
   coverage check (every named framework either lands in the module or is explicitly recorded as dropped).
-  Apply Step 7's [direct-statement reference contract](#required-direct-statement-references) to new or
+  Apply Step 7's [file language rule](#writing-language-for-the-core-and-each-reference) and [direct-statement reference contract](#required-direct-statement-references) to new or
   revised topic/source modules, whatever the destination calls them.
 - Do **not** carry over: the expert-`SKILL.md`-plus-`reference-<slug>.md`-per-book output contract, this
   tool's own file-naming pattern, or its own Fold-in Workflow mechanics. The destination repo's own module
@@ -539,6 +539,16 @@ Inside the runtime skill root, `references/` is the only subdirectory. No `chapt
 file absorbs what a folder design spreads across `chapters/` + glossary + patterns + cheatsheet — compressed, because
 it's now one file, not a folder.
 
+### Writing language for the core and each reference
+
+Choose the **file's writing language before drafting**. Write the expert `SKILL.md` in the principal language of the material that actually supplies its reasoning. For **each** reference, use the language of the edition or passages distilled for that file. In a mixed library an English core can route to a Spanish reference and a Chinese reference. A book read in translation counts in the language of that edition. For a reference built from paired or multilingual texts, use the language of the material whose practice the reference teaches. Record the comparison text separately. If equally central sources leave the choice unresolved, ask which language to use for that file.
+
+An explicit user choice for a particular file takes precedence and extends only to the named scope. Conversation language, the language of an exemplar or neighboring file, and the generated expert's response language do not select the prose language of a file. A task-specific answer policy, such as translating into the opposite language, can coexist with any authoring language.
+
+Read the actual source, select its decision-changing evidence and compose the distillation in the chosen language. When correcting a reference written in the wrong language, return to the source and select the evidence afresh. A translation of a previous reference cannot establish source fidelity. Apply the choice to instructional prose, meaningful headings, decision rules and worked examples. Keep source titles, terms and brief examples in their original form where that helps identification, glossing them in the file's language. Machine keys and paths retain their prescribed spelling. Where the layout requires a named section, a localized heading can carry its canonical key invisibly, for example `## 判斷原則 <!-- Decision Rules & Judgment -->` or `## 何時讀哪一份參照 <!-- Loading depth -->`.
+
+For a new build, revision or fold-in, record each affected file, the source edition/language, the chosen writing language and any explicit override in the existing provenance record. Inspect the actual paragraphs as well as the headings, and verify a source locator for each worked example. A language label or structural validator cannot establish how a file was written.
+
 ### Required direct-statement references
 
 Every new or revised source reference must state source-supported views, judgments, reasoning,
@@ -737,7 +747,7 @@ Replace `<corpus language>` in the scaffold with the actual language name. Brief
 the basis for a multilingual choice in the existing source/provenance record. Revisit it
 on fold-in when the represented corpus changes, preserving explicit user preferences.
 Align generated `AGENTS.md`, other host instructions and runtime language guidance with
-this rule. This governs the generated expert's responses, not this metatool's conversation.
+this rule. This governs the generated expert's responses. Select the authoring language of each runtime file separately under the [file language rule](#writing-language-for-the-core-and-each-reference).
 
 ### Writing architecture
 
@@ -860,7 +870,7 @@ validation alone does not establish reasoning quality.
 Run the structural validator after the editorial review and before reporting success —
 **do not report a library you have not verified.**
 
-Before delivery, complete the [direct-statement review](#required-direct-statement-references) for every
+Before delivery, compare each affected file’s prose with the language selection and source evidence recorded under the [file language rule](#writing-language-for-the-core-and-each-reference). Complete the [direct-statement review](#required-direct-statement-references) for every
 produced or revised reference and record it in the source/coverage ledger. The structural validator
 and injection scan below do not verify prose fidelity, attribution or the absence of editorial invention.
 
@@ -935,7 +945,7 @@ Usage:
 
 1. Run Steps 0–2 for the new source(s) only.
 2. Step 5 → derive a unique `references/reference-<slug>.md` (append `-2` on collision).
-3. Step 7 → write the **one new** reference file and apply its direct-statement review. Leave existing
+3. Step 7 → write the **one new** reference in the [language selected for that file](#writing-language-for-the-core-and-each-reference) and complete its direct-statement review. Leave existing
    references unchanged unless the task also calls for their revision. For reference upgrades, apply
    the same contract and evidence review to every revised file.
 4. Update the master’s `Loading depth` triggers to link the new book, and update scope, book count, and
