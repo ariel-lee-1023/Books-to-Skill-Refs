@@ -11,7 +11,6 @@ An [agent skill](SKILL.md) for any compatible agent that supports the `SKILL.md`
 
 ## What it does
 
-For future new deliverables built in this local project, the user's standing default is the [published repository profile](docs/PUBLISHED_REPOSITORIES.md): root `SKILL.md` and `references/`, project instructions, a complete README, license, a discoverable skill alias, and source/validation records in **`fidelity-ledger/`**. Stage new projects in `/Users/AI products/Git-deliverables/`, finish packaging and validation, move them to `/Users/AI products/GIthub/`, then commit and push. Explicit draft-only or no-publication requests override that publication default. See [AGENTS.md](AGENTS.md). Existing deliverables are not relocated; the general nested output contract below applies outside this local profile.
 
 Point it at several documents (PDF, EPUB, DOCX, HTML, Markdown, plain text, RTF, MOBI/AZW) and it produces an expert skill that reasons from the sources and loads their detailed methods when needed.
 
@@ -27,7 +26,9 @@ Point it at several documents (PDF, EPUB, DOCX, HTML, Markdown, plain text, RTF,
                 └── reference-<bookN-slug>.md
 ```
 
-The outer directory is a complete project that can be opened directly by a compatible agent host. The runtime skill is already in `.agents/skills/<library-name>/`, so no copying or symlink setup is required; its supporting files remain under `references/` and load on demand.
+The default layout above places the skill in `.agents/skills/<library-name>/` so a compatible host can discover it directly. The references load on demand.
+
+For a standalone repository, the optional [published repository profile](docs/PUBLISHED_REPOSITORIES.md) puts `SKILL.md` and `references/` at the root. A relative symlink provides the same discovery path. The profile also includes project instructions, a README, a license, and a `fidelity-ledger/` for source and validation records. You can build and validate this layout locally.
 
 **One file per book, and they are all siblings.** No `chapters/`, no per-book subfolders inside `references/`, no separate glossary/patterns/cheatsheet files.
 
@@ -335,7 +336,7 @@ See [CONTRIBUTING.md](CONTRIBUTING.md). The short version: the prompt states con
 advisories in `tools/reference_budget.py`, `validate_library.py` and CI, with regressions showing that size alone
 does not reject a source-supported artifact. Run the suite before opening a PR.
 
-For MIT-licensed generated repositories, `LICENSE` contains only the standard license text and copyright notice. Scope explanations and exclusions for source books belong in the generated README's License section. The local author is Ariel Lee; the 2026 notice is `Copyright (c) 2026 Ariel Lee`. The published-repository validator rejects altered MIT terms or added scope paragraphs.
+For generated projects that use MIT, include the verified copyright holder and year in the standard license text. The published repository validator rejects modified MIT terms or extra paragraphs in `LICENSE`. Explain license scope and any source exclusions in the generated README.
 
 ## License
 
