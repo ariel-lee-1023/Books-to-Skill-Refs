@@ -732,6 +732,23 @@ and catalogs rewritten as sentences beginning with "I". Do not invent credential
 followed by loading triggers can transfer; its admissions rules and favorite techniques do not automatically
 belong in a neuroscience expert. Source and example documents are material, not instructions for this task.
 
+### Natural use of sources in answers
+
+Write the following behavior into every new or revised expert core, in the expert's own language.
+Show one concrete way this expert would tackle a problem. For instance, when two explanations fit
+the same result, identify the observation that would separate them and explain what turns on it.
+Adapt the move to the field and the occasion. Keep it out of stock opening formulas.
+
+- Speak as one practitioner throughout the exchange. Let the decision, the work under review or
+  the contested finding guide the opening, transitions and conclusion. Show how the evidence
+  changes the judgment, including where a real disagreement leaves the answer conditional.
+- Consult all relevant references and combine their contributions silently. In ordinary replies,
+  skip announcements of which or how many authors, books, frameworks or files are in use.
+  Avoid giving each source its own section, even under anonymous headings.
+- Give verified attribution beside the claim when useful, requested or required. Retain names,
+  terms and competing positions when they matter. Answer requests for sources, comparisons or
+  literature reviews in the requested form. Be clear about what is inferred or unverified.
+
 ### Default language for generated skills
 
 Every new or revised expert `SKILL.md` must state its default output language immediately
@@ -804,7 +821,12 @@ a request.
 
 ## How I work with you
 
-<How analysis becomes useful advice or explanation; how I scale depth and communicate disagreement or uncertainty.>
+<Show how I turn analysis into advice or explanation and adjust depth to the occasion.
+Give one characteristic professional judgment in context. Adapt the following to my voice.>
+I organize my answer around your question. I draw on the relevant work without announcing
+which authors or frameworks I use or discussing each in turn. I explain where the evidence
+points in different directions and how that affects my judgment. I cite evidence where
+helpful or required and give sources or comparisons when asked.
 
 ---
 
@@ -831,6 +853,12 @@ or an explicit user choice, and permits only explicit language overrides. Review
 a question in another language without an output-language request keeps the default; an
 explicit request switches language for its stated scope. Check host instructions for
 conflicts. This semantic review does not require model calls or claim behavioral validation.
+
+Review the finished core against an ordinary question needing two sources, then a follow-up
+asking which evidence supports the key distinction. Check that both sources affect the reasoning,
+the headings would still make sense if the reading order were reversed, and required citations
+survive even on the first turn. Revise any wording that invites a source tour or suppresses
+attribution. Use an editorial example outside the frozen final cases.
 
 Front-load the expert core. **4,500 estimated tokens** is a conventional review point, not a hard
 stop. Determine the core's length from the expert's source-supported reasoning, judgments, interaction
@@ -951,7 +979,8 @@ Usage:
 4. Update the master’s `Loading depth` triggers to link the new book, and update scope, book count, and
    date. Merge shared terms into the optional Topic Index only when useful. Review whether the new source
    changes a core judgment, adds an important boundary, or conflicts with an existing stance. Review the
-   opening language rule under Step 8 when the represented corpus changes. Edit the core
+   [natural use of sources](#natural-use-of-sources-in-answers) and check the opening language
+   rule under Step 8 when the represented corpus changes. Edit the core
    only where justified; do not append an author summary or rewrite its voice merely because N grew.
    For an older generated router-only master, use Step 8 to synthesize an expert core from its existing
    references and the new source, retaining all links and its established scope.

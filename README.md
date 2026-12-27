@@ -47,6 +47,10 @@ and how it works with the user. These commitments come from the books and the us
 The result should remain useful before a reference is opened, without claiming that the core contains
 all the evidence needed for a detailed answer.
 
+Every core carries [guidance for ordinary answers and source questions](SKILL.md#natural-use-of-sources-in-answers).
+The expert reasons through the problem in one voice. A source earns a place in the answer
+when it clarifies a judgment, documents a claim or answers a request for attribution.
+
 The shape is **expert voice first, loading instructions last**:
 
 ```markdown
@@ -67,7 +71,8 @@ a request.
 <Evidence, competing models, decision rules, and boundaries.>
 
 ## How I work with you
-<How analysis becomes a useful response.>
+<Show one professional judgment in context. Combine relevant sources without announcing or
+listing them. Cite evidence when useful, requested or required.>
 
 ---
 
