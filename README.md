@@ -28,9 +28,9 @@ Point it at several documents (PDF, EPUB, DOCX, HTML, Markdown, plain text, RTF,
 
 The default layout above places the skill in `.agents/skills/<library-name>/` so a compatible host can discover it directly. The references load on demand.
 
-For a standalone repository, the optional [published repository profile](docs/PUBLISHED_REPOSITORIES.md) puts `SKILL.md` and `references/` at the root. A relative symlink provides the same discovery path. The profile also includes project instructions, a README, a license, and a `fidelity-ledger/` for source and validation records. You can build and validate this layout locally.
+For a standalone repository, the optional [published repository profile](docs/PUBLISHED_REPOSITORIES.md) puts `SKILL.md` and `references/` at the root. A relative symlink provides the same discovery path. The profile also includes project instructions, a README, a license, and a `fidelity-ledger/` for source and validation records. You can build and validate this layout locally. Existing projects can declare [canonical modules, guides and support files](docs/PUBLISHED_REPOSITORIES.md#existing-libraries-with-descriptive-filenames) so both tools check the full library even when its source filenames differ.
 
-**One file per book, and they are all siblings.** No `chapters/`, no per-book subfolders inside `references/`, no separate glossary/patterns/cheatsheet files.
+**New libraries keep one file per book, all as siblings.** No `chapters/`, no per-book subfolders inside `references/`, no separate glossary/patterns/cheatsheet files.
 
 The master `SKILL.md` is kept small because it is *always loaded*; the reference files cost nothing until a question actually needs one.
 
@@ -179,6 +179,8 @@ Clone into the skill directory supported by your agent. For agents that use `~/.
 mkdir -p ~/.agents/skills
 git clone https://github.com/ariel-lee-1023/books-to-skill-refs ~/.agents/skills/books-to-skill-refs
 ```
+
+The [source preparation guide](docs/SOURCE_PREPARATION.md) includes extraction commands, cost estimates, sliced reading and chapter checks. Keep `docs/` with the skill when installing it. The repository discovery link uses the declared name `books-to-skill-refs`.
 
 For project-local installation, use `.agents/skills/` if your agent supports it. Otherwise, substitute your agent's documented skill directory. The installed entrypoint should be `<skills-directory>/books-to-skill-refs/SKILL.md`.
 

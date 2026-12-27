@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Moved the detailed extraction commands into [Source preparation](docs/SOURCE_PREPARATION.md), kept the reading and review requirements in the core, and aligned the discovery link with the declared name.
+
+- Added inventories for existing root libraries with descriptive filenames, synthesis guides, evidence tables, aliases and supporting tools. The published validator checks membership, routes and relative links. Both measurement commands use the same sources and honor declared source type and inherited depth.
+
 - Make all output-length conventions advisory: retain the reference-file, core and Topic Index
   numbers as planning references, with source-based allocations and documented deviations.
   Remove mandatory cutting, depth reduction and approval requests triggered solely by those

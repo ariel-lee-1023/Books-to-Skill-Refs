@@ -31,6 +31,9 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from count_tokens import estimate_tokens, strip_frontmatter  # noqa: E402
+from published_layout import (  # noqa: E402
+    INVENTORY, Inventory, check_docs, load_inventory, local_artifacts,
+)
 from reference_budget import (  # noqa: E402
     MASTER_GUIDELINE,
     MASTER_INDEX_ALLOWANCE,
@@ -181,7 +184,8 @@ def find_skill_root(project: Path, rep: Report) -> Path | None:
     return skill_root
 
 
-def check_layout(skill_root: Path, rep: Report, *, published_repo: bool = False) -> list[Path]:
+def check_layout(skill_root: Path, rep: Report, *, published_repo: bool = False,
+                 inventory: Inventory | None = None) -> list[Path]:
     """Skill contract: SKILL.md at skill root, reference-*.md under references/.
 
     One reference file per book, all of them siblings inside `references/` — no
@@ -194,7 +198,28 @@ def check_layout(skill_root: Path, rep: Report, *, published_repo: bool = False)
     project_files = {"AGENTS.md", "README.md", "LICENSE", ".gitignore",
                      "CHANGELOG.md", "NOTICE.md"} if published_repo else set()
 
+    if inventory:
+        project_dirs.update(name for name in inventory.support if (skill_root / name).is_dir())
+        project_files.update(name for name in inventory.support if (skill_root / name).is_file())
+    if published_repo:
+        project_files.add(".DS_Store")
+        docs = skill_root / "docs"
+        if docs.exists():
+            try:
+                check_docs(docs)
+                project_dirs.add("docs")
+            except (ValueError, OSError) as exc:
+                rep.error(str(exc))
+        local = local_artifacts(skill_root)
+        if local:
+            rep.facts["ignored_worktree_artifacts"] = sorted(local)
+            project_dirs.update(name for name in local if (skill_root / name).is_dir())
+            project_files.update(name for name in local if (skill_root / name).is_file())
+
     for child in sorted(skill_root.iterdir()):
+        if published_repo and child.is_symlink():
+            rep.error(f"unexpected top-level symlink {child.name}")
+            continue
         if child.name in project_dirs:
             continue
         if child.is_dir() and child.name != REFERENCES_DIR:
@@ -214,7 +239,7 @@ def check_layout(skill_root: Path, rep: Report, *, published_repo: bool = False)
             rep.warn(f"{f.name} — unexpected file at the skill root; the contract is "
                      f"SKILL.md plus a {REFERENCES_DIR}/ directory")
 
-    if not (skill_root / "SKILL.md").exists():
+    if not (skill_root / "SKILL.md").is_file():
         rep.error("SKILL.md is missing — the library has no master router")
 
     if not refs_dir.is_dir():
@@ -222,18 +247,26 @@ def check_layout(skill_root: Path, rep: Report, *, published_repo: bool = False)
                   f"beside SKILL.md inside the nested skill root")
         return []
 
+    collections = {name.split("/")[0] for name in inventory.tables} if inventory else set()
     for child in sorted(refs_dir.iterdir()):
-        if child.is_dir():
+        if child.is_dir() and child.name not in collections:
             rep.error(f"{REFERENCES_DIR}/{child.name}/ — {REFERENCES_DIR}/ holds one flat "
                       f"reference file per book; no per-book folders")
 
-    ref_files = sorted(p for p in refs_dir.iterdir() if p.is_file())
+    if inventory:
+        return [refs_dir / name for name in sorted(inventory.sources)]
+    ref_files = sorted(p for p in refs_dir.iterdir() if p.is_file()
+                       and not (published_repo and p.name == ".DS_Store"))
     for f in ref_files:
+        if published_repo and f.is_symlink():
+            rep.error(f"{f.name} needs an explicit compatibility alias in {INVENTORY}")
+            continue
         if not ALLOWED_REFERENCE_FILES.match(f.name):
             rep.warn(f"{REFERENCES_DIR}/{f.name} — unexpected file; the contract is "
                      f"reference-<slug>.md, and optionally topic-index.md")
 
-    refs = sorted(p for p in ref_files if REFERENCE_NAME.match(p.name))
+    refs = sorted(p for p in ref_files if REFERENCE_NAME.match(p.name)
+                  and not (published_repo and p.is_symlink()))
     if not refs:
         rep.error(f"no {REFERENCES_DIR}/reference-*.md files — a library needs at least one book")
 
@@ -292,7 +325,8 @@ def check_master_budget(master_text: str, n_books: int, index_entries: int, rep:
                  f"{TOLERANCE:.0%} comparison band. Necessary supported content may exceed it.")
 
 
-def check_router(master_text: str, lib: Path, refs: list[Path], rep: Report) -> None:
+def check_router(master_text: str, lib: Path, refs: list[Path], rep: Report,
+                 inventory: Inventory | None = None) -> None:
     sections = sections_of(master_text)
     found = find_section(sections, "loading depth")
     if found:
@@ -317,6 +351,10 @@ def check_router(master_text: str, lib: Path, refs: list[Path], rep: Report) -> 
     _, router = found
 
     linked: set[str] = set()
+    routes = {r.relative_to(lib).as_posix() for r in refs}
+    routes.add("references/topic-index.md")
+    if inventory and "WORKFLOW.md" in inventory.support:
+        routes.add("WORKFLOW.md")
     for _label, target in MD_LINK.findall(router):
         if target.startswith(("http://", "https://", "#", "mailto:")):
             continue
@@ -325,11 +363,25 @@ def check_router(master_text: str, lib: Path, refs: list[Path], rep: Report) -> 
             continue
         clean = target.split("#")[0]
         linked.add(clean)
-        if not (lib / clean).exists():
+        try:
+            destination = (lib / clean).resolve()
+        except (OSError, RuntimeError):
+            rep.error(f"router links to an invalid path: {clean}")
+            continue
+        if Path(clean).is_absolute() or not destination.is_relative_to(lib.resolve()):
+            rep.error(f"router link must stay inside the skill: {clean}")
+        elif not destination.is_file():
             hint = ""
             if (lib / REFERENCES_DIR / clean).exists():
                 hint = f" — did you mean {REFERENCES_DIR}/{clean}?"
             rep.error(f"router links to {clean}, which does not exist{hint}")
+        elif Path(clean).parts[:1] in {("docs",), (".work",), ("outputs",), ("fidelity-ledger",)}:
+            rep.error(f"router must keep maintenance material out of runtime: {clean}")
+        elif inventory and clean not in routes:
+            parts = Path(clean).parts
+            if not (parts[:1] == ("examples",) and "examples" in inventory.support
+                    and ".." not in parts and destination.suffix == ".md"):
+                rep.error(f"router must use a canonical source, guide or table: {clean}")
 
     for r in refs:
         rel = r.relative_to(lib).as_posix()
@@ -343,6 +395,9 @@ def check_topic_index(master_text: str, lib: Path, refs: list[Path], rep: Report
     sections = sections_of(master_text)
     found = find_section(sections, "topic index")
 
+    if spilled.is_symlink() or (spilled.exists() and not spilled.is_file()):
+        rep.error("topic-index.md must be a regular file")
+        return 0
     if spilled.exists():
         index_text = spilled.read_text(encoding="utf-8")
         if found and len(INDEX_ENTRY.findall(found[1])) > 1:
@@ -360,7 +415,7 @@ def check_topic_index(master_text: str, lib: Path, refs: list[Path], rep: Report
     entries = INDEX_ENTRY.findall(index_text)
     rep.facts["topic_index_entries"] = len(entries)
 
-    known = {r.stem[len("reference-"):] for r in refs}
+    known = {r.stem.removeprefix("reference-") for r in refs}
     for term, targets in entries:
         slugs = [s.strip().strip("`*_[]()") for s in targets.split(",") if s.strip()]
         slugs = [s.split("/")[-1] for s in slugs]  # tolerate a references/ prefix
@@ -449,10 +504,17 @@ def validate(project: Path, *, layout: str = "nested") -> Report:
 
     expected_name = skill_root.name
     published_repo = layout == "published-repo"
+    inventory = None
     if published_repo:
-        if not skill_root.is_symlink() or skill_root.resolve() != project.resolve():
+        if (not skill_root.is_symlink() or skill_root.resolve() != project.resolve()
+                or skill_root.readlink() != Path("../..")):
             rep.error("published-repo requires .agents/skills/<name> to be a symlink "
-                      "resolving to the project root")
+                      "resolving to the project root via ../..")
+            return rep
+        required = ("SKILL.md", "references", "README.md", "AGENTS.md", "LICENSE",
+                    ".gitignore", ".agents", ".agents/skills", "fidelity-ledger")
+        if any((project / entry).is_symlink() for entry in required):
+            rep.error("published canonical files and directories must not be symlinks")
             return rep
         rep.facts["discovery_entry"] = skill_root.relative_to(project).as_posix()
         rep.facts["skill_root"] = "."
@@ -464,17 +526,36 @@ def validate(project: Path, *, layout: str = "nested") -> Report:
                 rep.error(f"published-repo requires a nonempty {filename}")
         check_published_license(project / "LICENSE", rep)
         ledger = project / "fidelity-ledger"
-        if not ledger.is_dir() or not any(p.is_file() for p in ledger.iterdir()):
+        if (ledger.is_symlink() or not ledger.is_dir()
+                or not any(p.is_file() and not p.is_symlink()
+                           and p.name not in {".DS_Store", "published-layout.json"}
+                           and p.stat().st_size for p in ledger.iterdir())):
             rep.error("published-repo requires source and validation records in fidelity-ledger/")
+        try:
+            inventory = load_inventory(project)
+        except (ValueError, OSError) as exc:
+            rep.error(f"{INVENTORY}: {exc}")
+            return rep
 
-    refs = check_layout(skill_root, rep, published_repo=published_repo)
+    refs = check_layout(skill_root, rep, published_repo=published_repo, inventory=inventory)
     master = skill_root / "SKILL.md"
-    if not master.exists():
+    if not master.is_file():
         return rep
 
     master_text = master.read_text(encoding="utf-8")
     check_master_frontmatter(master_text, rep, expected_name)
-    check_router(master_text, skill_root, refs, rep)
+    guides = []
+    tables = []
+    if inventory:
+        guides = [project / REFERENCES_DIR / name for name in inventory.guides]
+        rep.facts["guides"] = {p.name: estimate_tokens(p.read_text(encoding="utf-8"))
+                               for p in guides}
+        tables = [project / REFERENCES_DIR / name for name in inventory.tables]
+        rep.facts["tables"] = {name: estimate_tokens(path.read_text(encoding="utf-8"))
+                               for name, path in zip(inventory.tables, tables)}
+        rep.facts["aliases"] = inventory.aliases
+        rep.facts["support"] = list(inventory.support)
+    check_router(master_text, skill_root, refs + guides + tables, rep, inventory)
     check_topic_index(master_text, skill_root, refs, rep)
     check_master_budget(master_text, len(refs), rep.facts.get("topic_index_entries", 0), rep)
 

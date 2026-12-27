@@ -31,6 +31,34 @@ Existing or task-relevant `.github/` CI scaffolding, `CHANGELOG.md`, and `NOTICE
 
 The exact filenames within `fidelity-ledger/` may vary with the build; its directory name does not. It holds human-facing provenance and quality records, and is never included in the skill's task-triggered reference table. Domain answers load `SKILL.md` and the required reference files explicitly, not every Markdown file in the root. `AGENTS.md` may direct maintainers to the ledger when the task is repository maintenance.
 
+## Existing libraries with descriptive filenames
+
+Use the default filenames for new libraries. When an established root library needs its existing source names, cross-source guides, compatibility links or test infrastructure, commit an explicit `fidelity-ledger/published-layout.json`. Keep the bibliography and evidence in separate ledger files. An example with one source and one guide follows.
+
+```json
+{
+  "version": 1,
+  "sources": ["cost-of-capital.md"],
+  "guides": ["comparison.md"],
+  "aliases": {"old-cost.md": "cost-of-capital.md"},
+  "support": ["tests"]
+}
+```
+
+* List every canonical source or topic module, including files with the standard prefix. Each must pass the ordinary reference checks. The validator and budget tool measure the same set. The legacy JSON field `books` counts these modules. For a thematic module covering several works, report the underlying work count separately in the source ledger.
+* Guides contain navigation or synthesis with a heading and body. They have their own token totals and cannot carry the reference template. Route every source and guide by its canonical path in Loading depth. Keep source and guide filenames flat, lower-case and hyphenated. A separate `topic-index.md` keeps its usual rules.
+* An existing non-book evidence collection can list its entries in an optional `tables` array, such as `["field-observations/variants.md"]`. Each entry needs one directory level, a heading, a Markdown table with data and its own link from Loading depth. The validator reports these token costs separately. Extra files, symlinks, chapter folders, book metadata and deeper trees fail the check.
+* A compatibility name must be a relative symlink to a listed source or guide, or to `../WORKFLOW.md` if declared. A second copy, alias chain, unreachable file, duplicate name, unlisted reference or escaping link fails validation.
+* List only infrastructure the project actually ships. Supported directories include `tests`, `scripts`, `tools`, `demos`, `examples`, `evals`, `schemas` and `maintenance`. The [inventory reader](../tools/published_layout.py) lists the permitted root documents. Keep other skills and source modules out of those directories. A manuscript in `evals/results/` may include a chapter directory. Loading depth can point to a declared workflow or worked Markdown example. It must keep evaluation records, scripts and private notes out of answers.
+* Static documentation and images may live under `docs/`. In a Git checkout the report identifies literal, ignored local `.work/`, `outputs/` and JSON artifacts only if Git confirms they contain no tracked or otherwise visible files. These paths receive no exemption in an exported tree. Check a clean export as well as the active checkout before publishing.
+
+Run both commands below after an addition, removal or rename. Update the inventory, bibliography, provenance and loading links together. The nested profile remains unchanged. The inventory check cannot tell whether a source has been correctly classified, so reconcile the counts with the bibliography too.
+
+```sh
+python3 tools/validate_library.py PROJECT --layout published-repo --json
+python3 tools/reference_budget.py PROJECT
+```
+
 ## What to add
 
 - **Runtime file languages:** choose the core language from the principal substantive corpus, and each reference language from that file’s actual source edition. Honor explicit choices at their stated scope and record them in the fidelity ledger. For a language correction, return to the source. Check the rendered headings and the prose, examples and decision rules against the [file language rule](../SKILL.md#writing-language-for-the-core-and-each-reference).

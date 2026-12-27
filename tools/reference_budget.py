@@ -36,6 +36,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from count_tokens import estimate_tokens, strip_frontmatter  # noqa: E402
+from published_layout import INVENTORY, load_inventory  # noqa: E402
 
 # --- Step 7: per-reference-file -------------------------------------------
 
@@ -141,11 +142,15 @@ def count_core_sections(body: str) -> int:
 
 
 def detect_type(text: str) -> str:
-    """Use fenced code or a substantial table block as technical signals.
+    """Honor the header type, falling back to structural signals.
 
     A small decision table alone does not change a prose source's classification.
     This heuristic chooses a comparison estimate, not a content limit.
     """
+    header = text.partition("\n## ")[0]
+    declared = re.search(r"\*\*Type\*\*:\s*(technical|text)\b", header, re.I)
+    if declared:
+        return declared.group(1).lower()
     if len(FENCED_CODE.findall(text)) >= 2 or len(PIPE_TABLE_ROW.findall(text)) >= 12:
         return "technical"
     return "text"
@@ -168,13 +173,26 @@ def measure_library(project: Path):
     root = find_skill_root(project)
     if root is None:
         return [], None
-    refs = sorted((root / "references").glob("reference-*.md"))
+    if (project / INVENTORY).exists() and not root.is_symlink():
+        raise ValueError("published inventory needs a root discovery alias")
+    if root.is_symlink() and (root.readlink() != Path("../..")
+                              or root.resolve() != project.resolve()):
+        raise ValueError("invalid published discovery alias")
+    inventory = load_inventory(project) if root.is_symlink() else None
+    if inventory:
+        refs = [root / "references" / name for name in sorted(inventory.sources)]
+    else:
+        refs = sorted((root / "references").glob("reference-*.md"))
+    master_path = root / "SKILL.md"
+    master_text = master_path.read_text(encoding="utf-8") if master_path.is_file() else ""
+    master_depth = DEPTH_RE.search(master_text)
+    fallback = master_depth.group(1).lower() if master_depth else "study"
     rows = []
     for path in refs:
         text = path.read_text(encoding="utf-8")
         m = SECTIONS_RE.search(text)
         d = DEPTH_RE.search(text)
-        depth = d.group(1).lower() if d else "study"
+        depth = d.group(1).lower() if d else fallback
         btype = detect_type(text)
         tokens = estimate_tokens(text)
         sections = int(m.group(1)) if m else None
@@ -188,10 +206,9 @@ def measure_library(project: Path):
             "frameworks_tokens": estimate_tokens(fw.group(0)) if fw else 0,
         })
 
-    master_path = root / "SKILL.md"
     master = None
-    if master_path.exists():
-        body = strip_frontmatter(master_path.read_text(encoding="utf-8"))
+    if master_path.is_file():
+        body = strip_frontmatter(master_text)
         n_cap = count_core_sections(body)
         idx_part = TOPIC_INDEX_RE.split(body, maxsplit=1)
         entries = len(INDEX_ENTRY_RE.findall(idx_part[1])) if len(idx_part) > 1 else 0
@@ -206,7 +223,11 @@ def measure_library(project: Path):
 
 
 def _report(project: Path, strict: bool) -> int:
-    rows, master = measure_library(project)
+    try:
+        rows, master = measure_library(project)
+    except (ValueError, OSError) as exc:
+        print(f"cannot measure library, check input files and {INVENTORY}: {exc}", file=sys.stderr)
+        return 1
     if not rows:
         print("no .agents/skills/<name>/references/reference-*.md found under %s" % project,
               file=sys.stderr)
