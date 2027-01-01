@@ -8,13 +8,13 @@ Use this template when creating a generated expert's README or revising it durin
 |---|---|---|
 | 1 | `# <Expert name>` and introduction | Put the expert's first-person introduction immediately below the repository title, fully visible. No tagline, badge, navigation, diagram or intervening heading goes before it. Never put it in `<details>`. |
 | 2 | Short orientation and navigation | After the introduction, add a concise reasoning-chain tagline, an optional scope sentence, and links to the main sections. Order navigation links to match the sections they target. |
-| 3 | `## How it works` | Mermaid workflow: inputs, framing question, reasoning, meaningful decisions, deliverables and review. Follow with a short prose explanation. |
+| 3 | `## How it works` | Show how the expert takes up the material, develops a judgment and addresses the reader. Describe any actions or deliverables that follow. Include a Mermaid diagram and a brief explanation. |
 | 4 | `## Use it for` | Concrete user tasks and situations, including alternative outputs where appropriate. |
 | 5 | `## Installation` | Real clone URL, directory and skill slug; canonical core and references; discovery or host installation instructions; invocation, tool dependencies and actual default language. |
 | 6 | `## Example requests` | Representative prompts demonstrating creation, critique, difficult judgments and scope boundaries, adapted to the expert. |
 | 7 | `## Repository layout` | Mermaid file/loading map plus ordinary relative Markdown links. This section precedes the source map. |
 | 8 | `## Sources and their responsibilities` | Mermaid map from the expert/router through task responsibilities to supplied sources. Keep full author, title, edition and responsibility details in a table. This table may use `<details>`; attribution caveats and meaningful source disagreements remain visible. |
-| 9 | `## Coverage and validation` | Actual inspected coverage, compression and extraction limits, links to maintainer records, and the real evaluation status. Distinguish editorial/structural checks from behavioral acceptance. |
+| 9 | `## Coverage and validation` | Describe actual reading scope, source limitations, editorial review and structural checks. Link to maintainer records. Give separately commissioned studies their own date, scope and limits. |
 | 10 | `## Limits` | Domain boundaries, source limitations and host verification requirements. |
 | 11 | `## License` | Link the license and explain the scope of original work and exclusions for source books and other third-party material. Preserve existing terms. |
 
@@ -22,17 +22,47 @@ For a README in another requested language, translate the headings and update an
 
 ## The opening stays visible
 
-Follow [the expert introduction writing standard](../SKILL.md#writing-the-experts-readme-introduction). A useful three-paragraph shape is:
+When creating or revising an expert project's README, open with **that particular constructed expert
+introducing itself in first-person prose**. This applies to new builds and fold-ins. Derive the introduction
+from the actual core and, in fixed-label libraries, both standing indexes. Let the expert show what it notices first,
+what it cares about, how it brings the reader to notice something and what would change its judgment.
+A critic might let a reader hear a detail before naming the delight it affords. A teacher might show
+why a question appropriate in a seminar can wound someone in mourning.
+The reader should meet the expert before learning how the repository was assembled. Put the complete
+introduction immediately below the repository title, fully expanded, before any tagline, navigation or
+diagram. Do not wrap it in `<details>` or move it below the workflow. For layout-only revisions, preserve
+its wording unless the user asks for a rewrite.
 
-1. **How I approach the work:** the expert's governing question, distinctive reasoning and priorities.
-2. **How my judgment changes with the situation:** one concrete domain example, alternatives considered and conditions that change the recommendation.
-3. **What I can deliver and what I preserve:** concrete outputs, evidence standards, uncertainty and important boundaries.
+- Show its reasoning through a concrete, domain-relevant situation and the questions or decisions it
+  brings to that situation. Select the commitments that distinguish this expert; do not merely recast a
+  capability list as sentences beginning with "I" or rely on generic claims of rigor and expertise.
+- Do not lead with "a distillation of N books," conceptual-layer counts, extraction history, or a tool
+  vendor's description of Agent Skills. Put source counts, bibliography, build provenance, and product
+  or installation links in the supporting sections after the introduction.
+- Let the constructed expert speak for its professional choices. Avoid impersonating a source writer or
+  inventing an office, personal encounter, listening history, research achievement or record of success.
+- Adapt the introduction to this expert's established scope, evidence standards, and uncertainty.
+  An exemplar may illustrate the form, but its domain content and wording are not a reusable biography.
+- Keep layout, installation, source tables, evaluation limits, and license information as ordinary
+  documentation. The first-person requirement concerns the self-introduction; it does not turn the
+  whole README, source references, fidelity ledger, or this metatool's own README into a persona.
+
+**Editorial review.** Could the introduction describe an unrelated expert if only its title and subject
+nouns changed? If so, rewrite it around this expert's actual distinctions and conditional judgments.
+Check those commitments against the core, and make sure the reader can tell how it would approach a
+real question. This is a semantic review, not something a pronoun count or structural validator proves.
+
+One possible introduction moves through three questions.
+
+1. What do I attend to first in this work, and why?
+2. Where might an able colleague disagree, and what would make me reconsider?
+3. What can I help you hear, see, understand, decide or do here?
 
 The paragraph count can adapt to the expert. For layout-only edits, preserve the existing introduction verbatim unless the user requests a rewrite. Keep all its paragraphs together directly under the title. The rest of the README uses ordinary documentation prose.
 
 ## Three Mermaid connection diagrams
 
-Use fenced `mermaid` blocks so the Markdown remains editable and GitHub can render the diagrams. The following are adaptable scaffolds, not a fixed runtime architecture or mandatory reasoning sequence. Replace generic labels with the destination's actual concepts and files; remove unsupported branches.
+Use fenced `mermaid` blocks so the Markdown remains editable and GitHub can render the diagrams. Adapt these examples to the expert's actual commitments and files. Show connections between works, judgments and expression where they matter. Remove unsupported branches. A practice devoted to appreciation or accompaniment may need no sequence of decisions or deliverables.
 
 ### 1. How it works: workflow
 
@@ -63,24 +93,29 @@ Explain the workflow in prose below the diagram, including what the host must su
 
 ### 2. Repository layout: files and loading
 
-Prefer `flowchart LR` for a repository map. Label loading and discovery edges so they are distinguishable from directory membership. This scaffold represents the published-repository profile; adapt it to an existing destination's actual structure. Only draw files and aliases that exist.
+Label loading and discovery edges separately from directory membership. This example shows a published version 2 library. The core and **both** indexes precede even a short substantive answer. Restore them together if context is lost. Remove the depth node if neither directory contains optional detail. For existing projects, show the paths, loading rules and aliases they actually use.
 
 ```mermaid
 flowchart LR
     accTitle: Repository and loading map
-    accDescr: The canonical skill loads references; discovery points to the root and maintenance records remain separate.
-    root["Expert repository root"] --> core["SKILL.md<br/>Expert core and router"]
-    root --> refs["references/<br/>One reference per source book"]
-    core -->|Loads on demand| refs
+    accDescr: The skill and both indexes are read together. Detail loads as needed. Maintenance stays separate.
+    root["Expert repository root"] --> core["SKILL.md<br/>Expert core"]
+    root --> refs["references/"]
+    refs --> framework["framework/index.md"]
+    refs --> voice["voice/index.md"]
+    refs --> detail["Additional depth files"]
+    core -->|Always read| framework
+    core -->|Always read| voice
+    core -.->|As needed| detail
     root --> alias[".agents/skills/skill-slug"]
     alias -.->|Relative symlink to root| root
     root --> guidance["AGENTS.md<br/>Project guidance"]
-    root --> ledger["fidelity-ledger/<br/>Coverage and evaluation records"]
+    root --> ledger["fidelity-ledger/<br/>Reading and verification"]
     root --> license["LICENSE"]
 
     classDef runtime fill:#e0f2fe,stroke:#0369a1,color:#0c4a6e
     classDef maintenance fill:#f1f5f9,stroke:#64748b,color:#334155
-    class core,refs,alias runtime
+    class core,refs,framework,voice,detail,alias runtime
     class guidance,ledger,license maintenance
 ```
 
@@ -88,18 +123,19 @@ Follow the map with relative Markdown links to the actual core, references and m
 
 ### 3. Sources and responsibilities: source map
 
-Prefer `flowchart LR`: expert/router → task responsibility → author and short title, with a short contribution label. Group by what each source helps decide, rather than presenting a reading sequence. Scale the number of groups and source nodes to the actual corpus. Shared responsibilities may have multiple connections; avoid implying that authors agree merely because they share a branch.
+Connect the expert to actual responsibilities and then to relevant works by author and short title. Include expression where it changes what a reader can perceive or do. Authors may contribute to the same responsibility while drawing different conclusions. Mark a contested reading and the expert’s adopted priority where these could be mistaken for professional consensus.
 
 ```mermaid
 flowchart LR
     accTitle: Sources and responsibilities
     accDescr: Task responsibilities connect the expert to the source books that inform each judgment.
-    core["Expert core and task router"] --> framing["Problem framing"]
+    core["Expert core"] --> framing["What to notice"]
     core --> methods["Methods and evidence"]
-    core --> critique["Critique and boundaries"]
+    core --> critique["How to address the reader"]
     framing --> first["Author A · Short title<br/>Distinctive contribution"]
     methods --> second["Author B · Short title<br/>Distinctive contribution"]
-    critique --> third["Author C · Short title<br/>Distinctive contribution"]
+    critique --> first
+    critique --> third["Author C · Short title<br/>Competing approach"]
 
     classDef core fill:#e0f2fe,stroke:#0369a1,color:#0c4a6e
     classDef framing fill:#ede9fe,stroke:#7c3aed,color:#4c1d95
@@ -111,7 +147,7 @@ flowchart LR
     class critique,third critique
 ```
 
-Keep a full source table beneath this map with columns for author/title, supplied edition and responsibility. Link to actual reference files and distinguish source-specific claims, cross-source synthesis and unresolved disagreements. Never substitute diagram abbreviations for full attribution.
+Keep a full source table beneath this map with columns for author/title, supplied edition and responsibility. Refer to the actual headings or files each work informs. Report full and partial reading separately and identify omitted works with reasons in the ledger. Distinguish source-specific claims, cross-source synthesis and unresolved disagreements. Never substitute diagram abbreviations for full attribution.
 
 ## Layout and review
 
@@ -119,4 +155,4 @@ Keep a full source table beneath this map with columns for author/title, supplie
 - The example colors distinguish roles or source groups; labels and connections must carry the meaning without color. Use high-contrast text and borders, and avoid one crowded graph for the whole README.
 - Render the final diagrams with a compatible Mermaid renderer and inspect wrapping, clipping, overlapping edges and legibility at README width. Check the target GitHub view when available. If rendering cannot be checked, report that limitation instead of claiming visual validation.
 - Confirm the introduction is visible immediately under the title, the section order matches the table, and Repository layout precedes Sources and their responsibilities. Check Markdown links, heading anchors, discovery paths, source counts and preserved edition details.
-- Preserve substantive content during layout-only changes, including limitations and unrun evaluation status. Collapsing a detailed bibliography is optional; collapsing the self-introduction is not part of this template. Mermaid rendering checks do not establish behavioral acceptance of the expert.
+- Preserve limitations and the historical status of any studies during layout-only changes. Keep the self-introduction expanded. A detailed bibliography may be collapsed. Rendering checks cover the diagrams alone.

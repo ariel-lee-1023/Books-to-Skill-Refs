@@ -82,7 +82,7 @@ class TestMultiSourceCorpus(ExtractionCase):
         self.assertEqual(len(fences), 2)
 
     def test_line_spans_address_exactly_one_book(self):
-        # This is the mechanism behind "one reference file per book": slicing
+        # The per-work reading record depends on bounded source spans. Slicing
         # [start_line, end_line] must yield that book and nothing else.
         lines = self.full_text.splitlines()
         for source in self.metadata["sources"]:

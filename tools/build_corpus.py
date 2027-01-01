@@ -7,7 +7,7 @@ Step 1 assumes documents on disk. Sources increasingly are not: a textbook is a
 GitHub repository, a documentation site, or a set of chapter URLs. Those can be
 downloaded, but downloading is not the hard part — `extract.py` emits one
 `SOURCE:` fence per *file*, so handing it a directory of 51 chapter pages
-produces 51 "books" and the one-reference-file-per-book contract collapses.
+produces 51 apparent works and fragments the reading record.
 
 This consolidates one source into one file, **in the order the project itself
 declares** (`_toc.yml`, or `index.rst` toctrees followed recursively), so the

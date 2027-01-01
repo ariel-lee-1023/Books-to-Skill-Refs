@@ -2,15 +2,10 @@
 
 Why this exists
 ---------------
-`extract.py` emits one `SOURCE:` fence per *file*. That is the whole mechanism
-behind "one reference file per book" (see docs/ARCHITECTURE.md). So a book that
-arrives as a documentation site — 51 HTML chapters, 287 reStructuredText pages,
-67 Jupyter Book files — must become **one file** before extraction, or Step 7
-will treat every page as a separate book and the library shape collapses.
-
-Consolidating is easy. Consolidating *in the right order* is not, and getting it
-wrong is silent: chapter order is the spine Step 3 plans against and Step 7
-front-loads from. This module reads the order the project itself declares.
+`extract.py` emits one `SOURCE:` fence per *file*. Consolidate pages of a
+single work before extraction to keep its source-local reading record intact.
+The declared chapter order supports Step 3 inspection. Question files can
+draw on several works or different sections of the same work.
 
 Two declared-order dialects are supported, plus a fallback:
 

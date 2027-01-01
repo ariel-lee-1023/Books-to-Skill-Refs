@@ -20,19 +20,23 @@ When sizing guidance changes in `SKILL.md`, update the shared measurements in
 `tools/reference_budget.py`, the messages in `tools/validate_library.py` and the tests.
 No formula deviation, conventional reference or index count rejects an artifact by length alone.
 
-## Generated skill: expert core and source depth
+## Generated expert
 
-The agent synthesizes an always-loaded expert core after writing the per-book references. Its role,
-reasoning stance, judgment, and interaction style precede a `Loading depth (host-agent note)` section.
-That final section maps concrete task triggers to direct reference links; it can route one task to
-multiple books. Source-specific methods remain in `references/reference-<slug>.md`.
+Start from the [practice and audience](../SKILL.md#step-4--define-the-practice). An observation can set a minimum expectation for peers, preserve a single writer's exceptional insight, or inform a particular preference among defensible approaches. The same passage can do more than one of these jobs. The [professional voice guide](PROFESSIONAL_VOICE.md) explains how to distinguish them and keep disputed choices visible.
 
-The validator accepts this loading section and the older `Which book for which job` router, warning on
-the latter so existing libraries remain checkable. Both budget tools use the same core-section counter:
-nonempty level-two sections before the loading boundary, or legacy Capability sections for older files.
-The formulas are advisory comparisons, not length ceilings. This structural check cannot judge the quality of
-an expert stance; the prompt separately requires review against realistic questions, uncertainty, and
-out-of-corpus requests.
+A [version 2 library](EXPERT_LIBRARY.md) gives a host three standing reads before the first substantive reply, even to a brief question. Restore lost context before relying on them.
+
+| Runtime path | Responsibility |
+| --- | --- |
+| `SKILL.md` | The expert speaks in one first-person voice and gives the host direct loading instructions. |
+| `references/framework/index.md` | What matters, what counts as evidence, which alternatives are live and when the expert should reconsider. |
+| `references/voice/index.md` | How to direct attention, convey a judgment and address the people involved, including when restraint matters. |
+
+`## Loading depth (host-agent note)` links to the two indexes and each available depth file. Optional framework files cover lenses, inquiry, mechanisms and decisions. Optional voice files cover stance, architecture and texture. A source that changes the expert's understanding of who is responsible can also change the grammatical subject of the warning. A local detail can enrich a case without altering either index. Check each implication independently.
+
+The project ledger records actual reading by work, with retained contributions targeting exact headings. A short attribution stays with each substantive depth block. Keep maintainer records outside runtime loading. Editorial review has to establish whether the interpretation, the addressee and the chosen emphasis are supported.
+
+Version 1 question libraries and unmapped legacy projects retain their established loading rules. Only an explicit migration with adequate source records changes their structure. Existing published projects with descriptive filenames can use [their inventory](PUBLISHED_REPOSITORIES.md#existing-libraries-with-descriptive-filenames).
 
 ## The runtime
 
@@ -114,9 +118,7 @@ SOURCE: <filename> (Path: <path>)
 ================================================================================
 ```
 
-This is the entire mechanism behind "one reference file per book": grep the
-fences, slice between them, and each book is addressable without reading the
-others. `metadata.json` also carries `start_line` / `end_line` per source, so a
+Each book is independently addressable between fences, regardless of where it contributes to the expert. `metadata.json` also carries `start_line` / `end_line` per source, so a
 caller never re-derives what it can be told.
 
 Because a source document could contain that pattern itself — deliberately or
@@ -131,7 +133,11 @@ appropriate length follows the necessary arguments, cases, procedures, qualifica
 and distinctions in the material actually read. Core length follows the expert's
 supported reasoning, judgment, interaction and loading responsibilities.
 
-The historical chapter-count formula remains a planning comparison. Its value at
+Both reporting tools check the pairing of the marker and `fidelity-ledger/question-map.json`, reading scopes, retained contributions, omission reasons, exact targets and attribution. `tools/fixed_profile.py` handles the fixed version 2 tree and `tools/question_map.py` provides the mapping checks for the flat version 1 format. Use `--require-fixed-labels` to insist on version 2, `--require-question-map` to require either mapped format, or neither flag to also accept unmapped legacy projects.
+
+For version 2, separate the cost of the core and both indexes from the cost of optional depth. Budget a specific task by counting each additional file read once. Measure individual passages only if the host can actually retrieve them separately. Moving a necessary distinction into depth to lower the standing total can make it unavailable during the very exchange that needs it.
+
+For legacy outputs only, the historical chapter-count formula remains a planning comparison. Its value at
 50 sections yields conventional reference points of 8,500 / 11,000 / 14,000 / 19,500
 estimated tokens by depth and book type. The core's 4,500 and an inline index's
 roughly 40 entries / 600 tokens are likewise soft references. Crossing them prompts
@@ -159,7 +165,7 @@ documents ──► parsers ──► sanitize ──► structure detection ─
                                               │                  │
                                               └────── agent ─────┘
                                                         │
-                                  SKILL.md + references/reference-*.md
+                            SKILL.md + framework/ and voice/ + reading records
                                                         │
                                      validate_library.py + scan_generated_skill.py
 ```
@@ -176,4 +182,6 @@ regenerating a blob.
 The suite covers the things that would fail silently: CJK token counts, chapter
 detection across five heading dialects, fence-forgery isolation, spine ordering,
 legacy Chinese encodings, shared sizing calculations, advisory behavior for large outputs,
-and structural failures that remain errors.
+and structural failures that remain errors. These are tests of the metatool. Routine expert
+delivery uses source review, structural checks and runtime scans. A [behavioral study](BEHAVIORAL_ACCEPTANCE.md)
+requires an explicit separate request.

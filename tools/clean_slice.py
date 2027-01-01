@@ -10,8 +10,8 @@ runs, reStructuredText directives, per-page site navigation, and end-of-chapter
 quiz blocks that repeat every multiple-choice option once per answer. On one
 measured chapter the quiz block was ~250 of 460 lines — more than half the read.
 
-Those tokens come out of the Step 2.6 input budget (<= 4x a book's output
-budget), so cleaning a slice is not tidiness; it is what keeps the budget real.
+Use these previews for navigation and focused inspection. A filtered slice may
+drop meaningful lines. For complete coverage use read_window.py on the original work.
 
 Where this must not run
 -----------------------
@@ -86,6 +86,7 @@ def main(argv: list[str] | None = None) -> int:
 
     if args.as_json:
         print(json.dumps({
+            "status": "preview",
             "source": label,
             "span": {"start": start, "end": end},
             "applied": list(result.applied),
@@ -106,6 +107,12 @@ def main(argv: list[str] | None = None) -> int:
     if args.stats_only:
         return 0
     if args.out:
+        inputs = (args.text, args.text.with_name("metadata.json"))
+        if args.out.is_symlink() or any(
+                args.out.resolve() == path.resolve() or
+                (args.out.exists() and path.exists() and args.out.samefile(path))
+                for path in inputs):
+            ap.error("refusing to overwrite a source, source inventory or symlink")
         args.out.parent.mkdir(parents=True, exist_ok=True)
         args.out.write_text(result.text, encoding="utf-8")
         print(f"  wrote {args.out}", file=sys.stderr)

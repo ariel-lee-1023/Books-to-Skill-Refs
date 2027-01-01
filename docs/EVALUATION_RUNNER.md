@@ -1,4 +1,8 @@
-# Executable evaluation workflow
+# Optional evaluation runner
+
+Use this only for an explicitly requested study under the [research protocol](BEHAVIORAL_ACCEPTANCE.md). These commands have no place in routine construction, updates or publication. Preserve old runs without resuming them. Persona options describe legacy runner compatibility only.
+
+For fixed-label libraries, `core` omits **both** standing indexes. The reference-enabled conditions allow retrieval but do not preload those indexes. Check recorded reads and disclose missing context. A runner condition alone cannot demonstrate how an ordinary host uses the expert.
 
 The optional `evaluation_runner.py` performs model calls through a user-selected
 chat-completions-compatible HTTP endpoint. Set `EVALUATION_API_KEY` if the endpoint

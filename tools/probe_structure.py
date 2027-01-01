@@ -46,21 +46,41 @@ def resolve_span(text_path: Path, source: str | None,
                  line_range: str | None) -> tuple[int, int, str]:
     """Return `(start, end, label)`, 1-indexed inclusive."""
     lines = text_path.read_text(encoding="utf-8", errors="replace").splitlines()
-    if line_range:
+    def bounded(a, b, label):
+        if not 1 <= a <= b <= len(lines):
+            raise SystemExit(f'x span {a}-{b} outside 1-{len(lines)} or reversed')
+        return a, b, label
+
+    if line_range is not None and source is not None:
+        raise SystemExit('x choose either --range or --source')
+    if line_range is not None:
         try:
             start_s, end_s = line_range.split(",")
-            return int(start_s), int(end_s), f"lines {start_s}-{end_s}"
+            return bounded(int(start_s), int(end_s), f"lines {start_s}-{end_s}")
         except ValueError:
             raise SystemExit("x --range wants START,END (e.g. 4,2823)")
-    if source:
+    if source is not None:
+        if not source.strip():
+            raise SystemExit("x --source needs a nonempty filename or path")
         meta_path = text_path.parent / "metadata.json"
         if not meta_path.is_file():
             raise SystemExit(f"x --source needs {meta_path}; pass --range instead")
-        meta = json.loads(meta_path.read_text(encoding="utf-8"))
-        for entry in meta.get("sources", []):
-            if source in (entry.get("filename"), entry.get("path")):
-                return int(entry["start_line"]), int(entry["end_line"]), entry["filename"]
-        known = ", ".join(e.get("filename", "?") for e in meta.get("sources", []))
+        try:
+            sources = json.loads(meta_path.read_text(encoding="utf-8"))["sources"]
+            if not isinstance(sources, list) or not all(
+                    isinstance(e, dict) and isinstance(e.get("filename"), str) for e in sources):
+                raise ValueError("expected an array of sources with filenames")
+        except (KeyError, TypeError, ValueError, OSError) as exc:
+            raise SystemExit(f"x invalid metadata.json: {exc}")
+        matches = [e for e in sources if source in (e["filename"], e.get("path"))]
+        if len(matches) > 1:
+            raise SystemExit("x ambiguous source, use its complete path")
+        if matches:
+            entry = matches[0]
+            if not all(type(entry.get(field)) is int for field in ("start_line", "end_line")):
+                raise SystemExit("x invalid line boundaries in metadata.json")
+            return bounded(entry["start_line"], entry["end_line"], entry["filename"])
+        known = ", ".join(e["filename"] for e in sources)
         raise SystemExit(f"x no source matching '{source}'. Known: {known}")
     return 1, len(lines), text_path.name
 

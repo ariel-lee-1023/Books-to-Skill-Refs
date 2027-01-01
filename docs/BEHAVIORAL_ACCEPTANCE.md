@@ -1,4 +1,8 @@
-# Behavioral acceptance and evidence-directed reading
+# Optional behavioral research
+
+Use this protocol **only for a separately commissioned study**. Ordinary builds, fold-ins, repairs and migrations use [source review and reading records](SOURCE_PREPARATION.md#allocate-reading-to-unresolved-evidence) plus structural checks and runtime scans. Skip the tasks, model runs and grading below in ordinary work. Preserve previous results as historical evidence. They describe the versions and conditions actually studied.
+
+The suite version and the library map version are independent. In the existing runner the `core` condition withholds all references, including both standing indexes of a fixed-label library. The `core_references` condition makes them available on request. Inspect actual retrieval before claiming the study reflects normal use. Neither condition automatically loads them both.
 
 ## Freeze representative tasks before extraction
 
@@ -101,76 +105,43 @@ than claiming that structure proves reasoning quality. Preserve failed runs.
 If model execution is unavailable, report behavioral acceptance as unrun, even
 when structural checks pass.
 
-On add-a-book runs, keep the existing tasks/criteria and compare with the last
+If the study compares an earlier and expanded library, keep the existing tasks/criteria and compare with the last
 version's recorded per-task scores as well as the same-model baseline. Add tasks
 for new methods, exceptions or disagreements. A previous passing criterion that
 now fails is a regression. Record model/settings changes because cross-model
 scores are not a controlled before/after comparison. Save earlier suites/results
 under versioned ledger directories; do not overwrite the evidence.
 
-## Allocate reading to unresolved evidence
-
-Record each read in `reading-ledger.json` with original source-local line bounds,
-cleaned tokens actually read, and a reason. For rereading or targeted verification,
-record the unresolved claim, exception or disagreement and its resolution. Example:
-
-```json
-{
-  "sources": {"book-a": {"lines": 10000, "output_budget": 6000}},
-  "reads": [
-    {"source": "book-a", "start": 100, "end": 180, "tokens": 900,
-     "reason": "initial"},
-    {"source": "book-a", "start": 160, "end": 200, "tokens": 400,
-     "reason": "verification", "question": "Does the exception cover case X?",
-     "resolution": "Only when prerequisite Y holds; retained in Decision Rules."}
-  ]
-}
-```
-
-Run `python3 tools/reading_audit.py reading-ledger.json --out reading-report.json`.
-It reports unique source lines, repeated lines and cumulative input tokens
-separately. Source-span coverage is an approximation of inspection, not a claim
-that every original line survived cleaning. Crossing 4 times the output budget
-is an alert to review expenditure; it is neither proof of rereading nor a ban on
-verification. Stop a targeted read when the question is resolved, or record the
-remaining gap and its effect on acceptance.
-
-Before finishing each reference, audit a small sample outside the initial
-framework list. Choose at least two source spans from different sections, including
-an exception, limitation or counterexample when available. Log source locations,
-selection reasons, newly found qualifications and whether each was retained or
-excluded with a reason in `coverage-audit.md`. If there is only one eligible span,
-state that limitation. Expand the sample if it reveals an answer-changing omission.
-This is an audit of what extraction missed, not a claim of exhaustive coverage.
-
 ## Targeted retrieval and compression experiment
 
-Keep one canonical Markdown reference per book. Organize method sections so the prerequisites,
+This historical experiment assumes a flat reference format with specific section names. Its automatic safeguards do not implement the standing two-index read for version 2 libraries. Keep its results separate from any claims about normal fixed-label use.
+
+Keep a canonical passage for each question. Preserve parenthetical attribution inside every independently retrieved block. Organize method sections so the prerequisites,
 steps, answer-changing exceptions and source locator travel together. Do not write a second
 summary that can drift from the canonical reference. `evaluation_runner.py index` creates a
 small addressable index of headings and source line ranges; rebuild it after source edits.
 Its entries reference canonical text and carry source hashes. Add a compact task-to-section
 map in the core's loading note when the task trials establish useful routes.
 
-The runner's optional `--targeted` condition uses the same tasks and model as whole-book
-loading. Each section read automatically includes that book's Mental Model and Decision Rules
+The runner's optional `--targeted` condition uses the same tasks and model as whole-reference
+loading. Each section read automatically includes that file's Mental Model and Decision Rules
 sections. These guards reduce accidental loss of global qualifications but do not prove every
 relevant condition was captured; put local prerequisites and exceptions next to the method.
-Cross-author comparisons can read one relevant section from each author.
+Test a disagreement within one question file and a comparison across files. Check attribution and the actual speakers in both conditions.
 
 The acceptance report shows whole-reference versus targeted criterion scores, missed
 `qualification_criteria`, provider-reported total tokens and retrieved characters. Missing
 provider usage is null, not zero. Count prompt/catalog overhead and repeated context, not only
 the retrieved excerpt. The targeted condition is an experiment: its failure is reported and
 must prevent adoption of that retrieval/compression choice, while an otherwise passing
-whole-reference candidate can still pass ordinary acceptance.
+whole-reference candidate can still pass the separate study criteria.
 
 Use development ablations to allocate space: when removing a condition changes a correct answer,
 restore it and shorten lower-value material instead. Spend more of the canonical reference's
 budget on prerequisites, exceptions and distinctions that change decisions, even if they occupy
 little of the source. Shorten sections whose removal does not impair representative tasks.
 Chapter-count formulas remain provisional planning targets; they do not establish usefulness.
-Treat the historical whole-book and core sizing numbers as soft references. Preserve necessary
+Use historical whole-book and core numbers for legacy comparisons only. For flat version 1 libraries see [question sizing guidance](QUESTION_REFERENCES.md#allocation-and-loading). Preserve necessary
 source-supported conditions and record the reason for a larger allocation; a formula difference
 alone does not require truncation or a targeted-loading experiment. Measure actual context use.
 If a real host resource limit prevents the intended loading, report that constraint and evaluate

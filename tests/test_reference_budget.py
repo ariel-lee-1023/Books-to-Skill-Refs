@@ -152,6 +152,56 @@ class TestAdvisorySizing(unittest.TestCase):
         return subprocess.run([sys.executable, str(Path(__file__).resolve().parents[1] /
                               "tools" / script), *map(str, args)], capture_output=True, text=True)
 
+    def test_loading_guide_growth_changes_body_but_leaves_core_unchanged(self):
+        _, original = measure_library(self.root)
+        self.master.write_text(self.master.read_text() + "more" * 100)
+        _, current = measure_library(self.root)
+        self.assertEqual(current["tokens"], original["tokens"] + 100)
+        self.assertEqual(current["file_tokens"], original["file_tokens"] + 100)
+        self.assertGreater(current["file_tokens"], current["tokens"])
+        self.assertEqual(current["before_loading_tokens"], original["before_loading_tokens"])
+        self.assertEqual(current["from_loading_tokens"], original["from_loading_tokens"] + 100)
+        result = self.cli("reference_budget.py", self.root)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("SKILL.md body", result.stdout)
+        self.assertIn("before Loading depth", result.stdout)
+        self.assertNotIn("SKILL.md (core)", result.stdout)
+
+    def test_validator_shares_localized_loading_boundary_and_totals(self):
+        _, english = measure_library(self.root)
+        self.master.write_text(self.master.read_text().replace(
+            "## Loading depth (host-agent note)", "## 查阅指南 <!-- Loading depth -->"))
+        _, localized = measure_library(self.root)
+        self.assertIsNotNone(localized["from_loading_tokens"])
+        self.assertEqual(localized["before_loading_tokens"], english["before_loading_tokens"])
+        result = self.cli("validate_library.py", self.root, "--json")
+        self.assertEqual(result.returncode, 0, result.stdout)
+        facts = json.loads(result.stdout)["facts"]
+        self.assertEqual(facts["master_body_tokens"], localized["tokens"])
+        for key in ("file_tokens", "before_loading_tokens", "from_loading_tokens"):
+            self.assertEqual(facts["master_" + key], localized[key])
+        output = self.cli("validate_library.py", self.root).stdout
+        self.assertIn("SKILL.md body", output)
+        self.assertIn("whole file", output)
+        self.assertIn("before Loading depth", output)
+
+    def test_legacy_totals_and_descriptive_shares_need_no_formula(self):
+        self.master.write_text("# Advisor\n## Capability: Explain\nExplain the case.\n")
+        self.reference.write_text("# Source\n## Frameworks & Structure\nAn argument.\n")
+        rows, master = measure_library(self.root)
+        self.assertEqual(master["file_tokens"], master["tokens"])
+        self.assertIsNone(master["before_loading_tokens"])
+        self.assertIsNone(master["from_loading_tokens"])
+        row = next(r for r in rows if r["name"] == self.reference.name)
+        self.assertIsNone(row["budget"])
+        self.assertGreater(row["frameworks_tokens"], 0)
+        output = self.cli("reference_budget.py", self.root, "--strict").stdout
+        self.assertNotIn("before Loading depth", output)
+        self.assertNotIn("outside the historical band", output)
+        heading = "share of whole-file tokens (descriptive only)"
+        self.assertIn(heading, output)
+        self.assertIn(self.reference.name, output.split(heading)[1].split("ADVISORY")[0])
+
     def test_long_core_and_reference_are_advisory_even_with_strict(self):
         self.reference.write_text(self.reference.read_text() + "\n" + "evidence " * 24000)
         self.master.write_text(self.master.read_text() + "\n" + "reasoning " * 8000)
@@ -198,6 +248,17 @@ class TestAdvisorySizing(unittest.TestCase):
                 self.assertEqual(row["type"], "technical")
                 self.assertEqual(row["type"], other["type"])
                 self.assertEqual(row["guideline"], other["guideline"])
+
+    def test_topic_index_counts_agree_for_legacy_headings(self):
+        from validate_library import validate
+        text = self.master.read_text()
+        for title in ("Topic Index", "索引 <!-- Cross-book Topic Index -->"):
+            self.master.write_text(text.replace("Cross-book Topic Index", title))
+            _, measurements = measure_library(self.root)
+            report = validate(self.root)
+            self.assertEqual(report.errors, [])
+            self.assertEqual(measurements["index_entries"], 2)
+            self.assertEqual(report.facts["master_budget"], measurements["budget"])
 
     def test_large_topic_index_is_advisory(self):
         text = self.master.read_text().split("## Cross-book Topic Index")[0]

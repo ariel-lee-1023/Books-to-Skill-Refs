@@ -41,9 +41,11 @@ undo it — and it stands until that prose is rewritten.
   sanitisation, the fence and metadata contracts, dependency reporting.
 - **Token estimation by script density** (`bookrefs/tokens.py`), which does not
   collapse on Chinese, Japanese or Thai the way a word-split estimate does.
-- **The output architecture** — a flat multi-book library, one
+- **The original output architecture** — a flat multi-book library, one
   `reference-<book-slug>.md` per source, all siblings, with a single
-  always-loaded master router and its cross-book topic index.
+  always-loaded master router and its cross-book topic index. The current
+  [library format](docs/EXPERT_LIBRARY.md) organizes judgment and voice by function
+  and preserves the reading record by work.
 - **The budget model** — per-section allowances with hard per-file caps derived
   from whole-file load granularity, the master's `400 + 50 × N + index` scaling
   budget and 3,500 hard stop, the topic-index overflow valve, the cut order for

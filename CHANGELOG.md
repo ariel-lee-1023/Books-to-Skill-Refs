@@ -2,6 +2,35 @@
 
 ## Unreleased
 
+- Revisit confirmed neighbors of a gap with `read_window.py context` without changing
+  the ledger. Exclude failed and clipped events from historical line counts. Protect
+  the input text and source inventory from accidental replacement during a preview.
+- Check visible headings, wrapped links and adjacent blocks consistently. Review the
+  evidence left under a heading after replacing an example. Keep the language of the
+  field in framework depth when adapting the format to a different practice.
+
+- Compare the active reading ledger with the work map in both directions. A reviewed
+  work needs a disposition even if all its findings were omitted. Reject empty, NUL or
+  ambiguous inputs and flag identical text filed under different titles. Preserve ordinary
+  version 2 receipts and allow documented editions sharing the same extracted text.
+- Ignore hidden and example-only routes, check the final loading section and recognize
+  simple Markdown formatting in visible headings. Require prose with a cited contribution.
+- Check the turn between sources for a change of object or version. Compare compressed
+  descriptions with the closest rival case, and make cross-file comparisons findable
+  from the standing texts alone.
+
+- Revisit reader notes and gaps in source order with `reading_audit.py --notes TITLE`.
+  Trace changes of judgment to their original objects and check the names in exhibits
+  against the prose before shortening an account. Follow quotations into other supplied
+  works and distinguish a reported objection from a comparison the editor makes.
+  Check endnote attributions before counting an unnamed speaker as another witness.
+
+- Verify returned reading windows against the frozen text, resume from missing bytes and compare the final inventory with the planned works and current files. Keep historical line counts separate from confirmed coverage. Both library checks now reject unsupported full reads in version 2 maps.
+
+- Build one new practitioner from a collection. Distinguish professional expectations, insights even a dissenter could learn from, and the expert's chosen priorities. Preserve the expression that lets another person discover what matters.
+- Introduce the [version 2 library](docs/EXPERT_LIBRARY.md) with two standing indexes and optional depth by function. Both CLIs check fixed paths, routes and source contributions. They report standing and optional costs separately. Retain version 1 question maps, legacy layouts and historical evidence on ordinary updates.
+- Keep reading, coverage and source review in ordinary delivery. Reserve scenario generation, recognition and grading for commissioned research.
+
 - Moved the detailed extraction commands into [Source preparation](docs/SOURCE_PREPARATION.md), kept the reading and review requirements in the core, and aligned the discovery link with the declared name.
 
 - Added inventories for existing root libraries with descriptive filenames, synthesis guides, evidence tables, aliases and supporting tools. The published validator checks membership, routes and relative links. Both measurement commands use the same sources and honor declared source type and inherited depth.

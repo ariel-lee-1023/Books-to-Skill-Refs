@@ -1,19 +1,19 @@
 # Source preparation
 
-Follow these steps with [the main skill](../SKILL.md). Run relative commands from the tool root. For builds, freeze the behavioral tasks before semantic extraction.
+Follow these steps with [the main skill](../SKILL.md). Run relative commands from the tool root. For builds and additions, establish whose work the expert will do and for whom before interpreting the material.
 
 ## Step 1 — Validate input
 
 Verify at least one supported file among `INPUT_PATHS`. Expand directories/globs to supported files
 (`.pdf .epub .docx .txt .md .markdown .rst .adoc .html .htm .rtf .mobi .azw .azw3`). If none found, stop with a clear error.
 
-Expect and keep **multiple** sources — each becomes its own reference file.
+Keep each work separately identifiable throughout extraction. A single judgment can draw on several works or on just one illuminating passage.
 
 ### 1a — When a source is a site or a repo, not a file
 
 A source may arrive as a GitHub repository, a documentation site, or a list of chapter URLs. Downloading it is
 the easy half. The half that matters: **`extract.py` emits one `SOURCE:` fence per file**, so handing it a
-directory of 51 chapter pages produces 51 "books" and the one-reference-file-per-book contract collapses.
+directory of 51 chapter pages produces 51 apparent works and breaks the reading record.
 
 Consolidate each such source into **one file** first, in the order the project itself declares:
 
@@ -27,14 +27,12 @@ Consolidate each such source into **one file** first, in the order the project i
 
 Ordering is read from `_toc.yml` (Jupyter Book) or `index.rst` toctrees (Sphinx), and **Sphinx toctrees are
 followed recursively** — they nest, and a flat read of the root reaches only the first level. Measured on a real
-287-page book: flat 56 files (19%), recursive 265 (92%). Chapter order is the spine Step 3 plans against and
-Step 7 front-loads from, so getting it wrong is not cosmetic — and it is silent.
+287-page book: flat 56 files (19%), recursive 265 (92%). Chapter order preserves the context of an argument, its objections and later replies.
 
 **Always `--dry-run` first** and check the part list against the book's own table of contents. Then run once per
 source and pass the resulting files to `extract.py` together, so each becomes exactly one fence.
 
-**Preflight the runtime NOW, before asking the user anything else** — fail here with a fix rather than after the
-user has answered content-type and purpose questions:
+Check the available extractors before estimating work or asking about missing inputs.
 
 ```bash
 # Set SKILL_DIR to this skill's own folder (see the Step 2 discovery block).
@@ -54,17 +52,12 @@ mid-generation.
 
 ## Step 1.5 — Identify content type
 
-Ask once (applies to the whole batch):
-> "What kind of content is in these sources?
-> 1. **Technical** — code, tables, formulas, diagrams
-> 2. **Text-heavy** — mostly prose
-> 3. **Not sure** — I'll use the fast method and warn if quality seems limited"
-
-Store `BOOK_TYPE`: option 1 → `technical`; options 2/3 → `text`.
-If sources are genuinely mixed, you may set `BOOK_TYPE` per source in Step 3; default to the batch answer.
-
-- `technical` → "📐 Technical mode — Docling, structure-aware (tables/code/formulas preserved). ~1.5s/page."
-- `text` → "📄 Text mode — fastest suitable extractor per file type."
+Identify the content of each source from its format, structure and the user's instructions.
+Use `text` for ordinary prose. Use `technical` where layout, code, tables, diagrams, notation
+or formulas carry meaning. The technical setting prefers a layout-aware PDF backend. It cannot
+guarantee that diagrams, scores, tables or speaker labels survived. Check the original page
+when the reasoning or manner of address depends on them. Record missing material.
+Use separate work directories for batches requiring different modes.
 
 ---
 
@@ -77,8 +70,8 @@ writes `metadata.json`. It ships in this skill — there is nothing to install a
 SKILL_DIR=""
 for candidate in \
   "$HOME/.copilot/skills/books-to-skill-refs" \
-  "$HOME/.claude/skills/books-to-skill-refs" \
   "$HOME/.agents/skills/books-to-skill-refs" \
+  "$HOME/.claude/skills/books-to-skill-refs" \
   ".github/skills/books-to-skill-refs" \
   ".claude/skills/books-to-skill-refs" \
   ".agents/skills/books-to-skill-refs" \
@@ -91,22 +84,25 @@ done
 TOOLS="$SKILL_DIR/tools"
 
 PYTHON_BIN="${PYTHON_BIN:-python3}"; command -v "$PYTHON_BIN" >/dev/null 2>&1 || PYTHON_BIN="python"
-"$PYTHON_BIN" "$SKILL_DIR/scripts/extract.py" $INPUT_PATHS --mode <BOOK_TYPE> --install-missing ask
+# Set INPUT_PATHS as a shell array and BOOK_TYPE as text or technical.
+WORK_DIR="$(mktemp -d)"
+"$PYTHON_BIN" "$SKILL_DIR/scripts/extract.py" "${INPUT_PATHS[@]}" --mode "$BOOK_TYPE" --workdir "$WORK_DIR" --install-missing ask
+FULL_TEXT_PATH="$WORK_DIR/full_text.txt"
 ```
 
 This writes:
-- `<tempdir>/book_skill_work/full_text.txt` — all sources concatenated, each preceded by a fence:
+- `$WORK_DIR/full_text.txt` — all sources concatenated, each preceded by a fence:
   ```
   ================================================================================
   SOURCE: <filename> (Path: <path>)
   ================================================================================
   ```
-- `<tempdir>/book_skill_work/metadata.json` — `total_sources`, `mode`, `token_method`, a `sources[]` list, and a
+- `$WORK_DIR/metadata.json` — `total_sources`, `mode`, `token_method`, a `sources[]` list, and a
   `failures[]` list. Each source entry has `filename, path, format, pages, words, chars, estimated_tokens,
   chapters_detected, has_toc, start_line, end_line`.
 
 **This fence is how you slice per book.** `grep -n "^SOURCE: " full_text.txt` gives each book's start line; the
-next fence (or EOF) is its end. That is the entire mechanism behind "one reference file per book."
+next fence (or EOF) is its end. This boundary isolates the work’s evidence regardless of where it will be used.
 
 **`start_line` / `end_line` are already in the metadata** — they bound each book's body exactly, so use them
 instead of re-deriving boundaries. A source document cannot forge a fence to escape its own span: the extractor
@@ -135,32 +131,21 @@ anything else, recount before quoting a number:
 sed -n "${start},${end}p" "$FULL_TEXT_PATH" | "$PYTHON_BIN" "$TOOLS/count_tokens.py"  # one book, by its span
 ```
 
-Present a per-book table so the user sees where the cost is:
-
-```
-📚 Library: <total_sources> book(s)
-  <filename> — <format>, ~<pages>p, ~<estimated_tokens/1000>K tok
-  ...
-📄 Combined tokens: ~<sum>K
-
-💰 Estimated cost (Full build):
-   Input  (reading + prompts): ~<sum(estimated_tokens)*1.3>K
-   Output (1 reference/book + 1 master): ~<Σ per-book budget + master (300 + 75×N + 350×C + 900 + index)>K
-   Total: ~<N>K   (Sonnet ~$X · Haiku ~$X)
-   ⏱ ~<N> min
-
-📁 To be generated: <total_sources> reference file(s) + 1 master SKILL.md
-➡ Proceed? (or "analyze only")
-```
-
-The preliminary per-book output estimate uses the Step 7 formula for each book's detected section count,
-depth and type: `python3 tools/reference_budget.py --sections <n> --depth <d> --type <t>`. Treat it as a
-planning reference; revise the estimate when source-supported content requires a different allocation. Prices (2025 ref): Sonnet in $3 / out $15 per MTok; Haiku in $0.80 /
-out $4. Wait for confirmation. "analyze only" → Mode 2.
+For a build show a provisional input and output range with the estimate for each work,
+the counter and any material uncertainty. Budget each shared explanation once, plus the
+core, indexes, additional depth and records. Reserve a positive reading allowance per work
+for expenditure review, including works later excluded. Revise it after inspecting overlap.
+Use verified rates only where they actually apply. Confirm unapproved costs or material
+changes to scope before incurring them. Honor authorization already given. An analysis-only
+request ends with the source report.
 
 ---
 
 ## Step 2.6 — Sliced reading
+
+For full reads, start with [Reading windows](READING_WINDOWS.md). Freeze an unfiltered
+file per work and a separate inventory before workers begin. The search and preview
+commands below locate evidence. They never confirm a complete read.
 
 Treat `full_text.txt` as a queryable corpus, never one big `Read`. **No size threshold applies here.** The
 original's ">50k tokens" rule assumed one book per file; ours is N books concatenated, so a full read always
@@ -178,27 +163,30 @@ grep -n "^SOURCE: " "$FULL_TEXT_PATH"                      # per-book boundaries
 grep -n -E "^\s*(Chapter|CHAPTER)\s+[0-9]+|^\s*第\s*[0-9０-９〇零一二两三四五六七八九十百千]+\s*[章回卷节篇讲]" \
   "$FULL_TEXT_PATH" | head -60
 sed -n '<start>,<end>p' "$FULL_TEXT_PATH"                  # pull only the slice you need
-grep -c -i "westrum\|dora" "$FULL_TEXT_PATH"               # verify a framework exists before claiming it
+# Search within one selected work. A hit only locates the passage for reading.
+sed -n "${start},${end}p" "$FULL_TEXT_PATH" | grep -ni -F "$term"
 ```
 
 **Compute the `SOURCE:` fence boundaries once, in Step 2, and reuse them** in Steps 3 and 7. Do not re-grep the
 whole file per section.
 
-**Reading expenditure alert:** cumulative cleaned input near **4× the book's reference output
-budget** (Step 7) triggers an expenditure review, not a hard stop. New material can cross that
-threshold without any rereading. Track unique source-line coverage, repeated source lines and
-actual cleaned input tokens separately in `fidelity-ledger/reading-ledger.json`; summarize with
-`tools/reading_audit.py`. Plan bounded slices and reuse notes. Permit targeted rereading when a
+Review expenditure near **4× that work’s provisional contribution budget** (`output_budget`
+in the reading ledger). The version 2 audit counts each confirmed block of the unfiltered
+work once. The alert leaves the reading scope intact. New material can cross that
+threshold without any rereading. Track confirmed bytes and complete lines in
+`fidelity-ledger/reading-ledger.json`. Record repeated checks and their costs separately
+in the coverage note. Plan bounded slices and reuse notes. Permit targeted rereading when a
 claim, exception or disagreement remains unresolved, recording the question and resolution.
 Stop when evidence resolves the question, or record the remaining limitation. Do not load the
 whole corpus or reread a book merely to write another section. See
-[docs/BEHAVIORAL_ACCEPTANCE.md](BEHAVIORAL_ACCEPTANCE.md) for the ledger format.
+[the reading ledger and coverage audit](#allocate-reading-to-unresolved-evidence) for the record format.
 
-**Clean the slice before reading it.** Slicing controls *how much* you read; it says nothing about *what is in*
-the slice. Converted sources carry a lot that costs tokens and teaches nothing — PDF page markers and `Link:`
+**Clean a copy for navigation or selective inspection only.** Use a separate output path.
+The preview tool refuses to write over the input or its sibling `metadata.json`.
+Filters can remove evidence. Converted sources carry a lot that costs tokens and teaches nothing — PDF page markers and `Link:`
 runs, rST directives, per-page site navigation, and end-of-chapter quiz blocks that repeat every option once per
 answer. On one measured chapter the quiz block was **~250 of 460 lines**: more than half the read spent on
-permutations of four multiple-choice options. Count those tokens toward the expenditure alert above.
+permutations of four multiple-choice options. Record any extra preview costs separately.
 
 ```bash
 "$PYTHON_BIN" "$SKILL_DIR/tools/clean_slice.py" "$FULL_TEXT_PATH" --range <start>,<end> --out "$(dirname "$FULL_TEXT_PATH")/slice.txt"
@@ -215,9 +203,7 @@ denoising the corpus would erase the evidence those run on. Clean a copy of a sp
 
 ## Step 3 — Analyze structure, per book (the loop begins)
 
-For a full build, resolve Step 4's purpose and freeze the representative task suite before
-extracting frameworks, principles or techniques. Structural probing can precede the suite.
-The same ordering applies when adding a book.
+Check the [practice and audience](../SKILL.md#step-4--define-the-practice) against the commission or existing expert. While identifying structure, note who is speaking, who is being addressed and what occasion or dispute gives the passage its force. Distinguish a worked demonstration, a criticism, a reported view and the author's own proposal.
 
 For **each** source (bounded by its `SOURCE:` fence), read the first ~8,000 chars of its slice to identify:
 title, author(s), chapter/section structure, core themes, approximate chapter count. Read its TOC if present.
@@ -243,9 +229,7 @@ Check the top candidates against the book's own table of contents before slicing
 Note also that the Step 2.6 grep in this file is the *fallback*, not the primary: on a converted monograph its
 hits can be entirely cross-references, which looks like success and is not.
 
-**Misclassification tripwire (when `BOOK_TYPE=text`, including the "not sure" path):** a book routed through the
-fast extractor that is actually technical will silently lose code/tables/formulas — the exact thing Quality Rule #2
-says to preserve. So before generating, probe each book's slice for technical signals:
+**Check the extraction mode.** Probe each text-mode work for signs of important technical structure.
 
 ```bash
 # Probe this book's fence range [start,end]. Two CLEAN signals only — indented code
@@ -259,22 +243,69 @@ TABLES=$(printf '%s\n' "$SLICE" | grep -cE '\|[^|]+\|[^|]+\|')               # p
 # STRUCT = INDENT + TABLES ; on a tested prose slice STRUCT=0, on a technical slice it was ~half the lines
 ```
 
-If a "text"-mode book shows a **clear presence** of these structural lines (prose scores ~0; a technical chapter
-scores many), **warn and offer to re-extract just that book in technical mode** rather than proceeding silently:
-> "⚠️ '<title>' was extracted in text mode but looks technical (~<INDENT> indented code blocks, ~<TABLES> tables).
-> The fast extractor may have dropped structure. Re-extract this one with `--mode technical`, or proceed as-is?"
-**Honest note on the cutoff:** a good starting trigger is "structural lines are a nonzero, non-trivial fraction of
-the slice" — e.g. `STRUCT` more than a handful, or `STRUCT/TOTAL` above ~10%. These signals separate prose from
-technical cleanly in testing, but the exact cutoff should be tuned on your own corpus; don't treat a fixed number
-as calibrated when it isn't. One indented quote in a prose book is not "technical" — it's the *density* that matters.
+When the probe suggests technical material, check the original. A single indented quote
+is weak evidence. For a material loss, re-extract the affected work in technical mode
+where appropriate. Preserve source identity, check the result and report remaining gaps.
 
-**Mode 2 (Analyze only):** emit this per book, then stop (write nothing):
+When analyzing a biography, use the [biographical reading guide](BIOGRAPHICAL_ARGUMENTS.md)
+on the passages inspected. Include the broader arguments and methods where they fit in
+the existing report. Identify questions the available pages leave unresolved.
+
+**Mode 2 (Analyze only).** Report each source using the applicable fields below. Include exact
+locations, limits and unread portions. Omit empty headings. Stop before project generation.
 ```
 ## Extraction Report — <Title> (<filename>)
 ### Core Frameworks — **<Name>**: <what it is / when to apply>
 ### Key Principles — <principle>: <actionable rule>
 ### Techniques — <technique>: <how-to>
 ### Anti-patterns — <what to avoid>: <why>
-### Suggested reference slug — reference-<author-lastname>-<concept>.md
+### Voice and occasion — <who addresses whom, how it changes the judgment or experience>
+### Candidate contributions — <what the reader could notice or do, who shows it and where>
 ### Sections detected — | # | Title | Main frameworks |
 ```
+
+## Allocate reading to unresolved evidence
+
+Use the [window protocol](READING_WINDOWS.md) for new full reads. Record what each
+passage changes or why it is omitted. Keep the question, locator and outcome for
+additional verification in the coverage note. For selective inspection record only the
+actual passages read and any gaps in the work map.
+
+The following **legacy** log illustrates the historical statistics retained on import.
+
+```json
+{
+  "sources": {"book-a": {"lines": 10000, "output_budget": 6000}},
+  "reads": [
+    {"source": "book-a", "start": 100, "end": 180, "tokens": 900,
+     "reason": "initial"},
+    {"source": "book-a", "start": 160, "end": 200, "tokens": 400,
+     "reason": "verification", "question": "Does the exception cover case X?",
+     "resolution": "Only when prerequisite Y holds. Retained with the method."}
+  ]
+}
+```
+
+Set `PROJECT` to the destination and run the reading audit from the tool root.
+
+```bash
+python3 tools/reading_audit.py "$PROJECT/fidelity-ledger/reading-ledger.json" --out "$PROJECT/fidelity-ledger/reading-report.json"
+```
+
+The legacy example declares 101 unique lines, 21 repeated lines and 1,300 input tokens.
+Its verified coverage is unknown. Neither the declarations nor a cleaned span show that
+all lines reached the reader. Version 2 counts confirmed source bytes once and estimates
+their tokens separately from repeats, retries and display overhead.
+Review expenditure above four times the work's provisional contribution budget.
+This may reflect new reading alone. Continue verifying disputed evidence until resolved
+or record the remaining gap and how it limits the claim.
+
+For each inspected work, audit a small sample outside the initial
+framework list. Choose at least two source spans from different sections, including
+an exception, limitation or counterexample when available. Log source locations,
+selection reasons, newly found qualifications and whether each was retained or
+excluded with a reason in `coverage-audit.md`. If there is only one eligible span,
+state that limitation. Expand the sample if it reveals an answer-changing omission.
+A sample can reveal omissions. It cannot establish complete reading.
+
+In `coverage-audit.md` record what supports the inferred professional expectations, what remains contested and why the expert adopts a particular priority. Preserve contrary examples. Follow the [library guide](EXPERT_LIBRARY.md) to keep the reading record consistent with the passages that survived in the expert. Keep these records out of runtime loading.
